@@ -1,12 +1,22 @@
 import { createContext, useContext } from 'react'
+import de from './de'
 import en, { type Messages } from './en'
+import es from './es'
+import fi from './fi'
 import fr from './fr'
+import it from './it'
+import ja from './ja'
+import pt from './pt'
+import ptBR from './pt-BR'
+import ru from './ru'
+import zh from './zh'
 
-export type Locale = 'en' | 'fr'
+// The languages of Nmail, in the order of its picker: Latin scripts by native name, then the others.
+export type Locale = 'de' | 'en' | 'es' | 'fr' | 'it' | 'pt' | 'pt-BR' | 'fi' | 'zh' | 'ja' | 'ru'
 
-export const LOCALES: Locale[] = ['en', 'fr']
+export const LOCALES: Locale[] = ['de', 'en', 'es', 'fr', 'it', 'pt', 'pt-BR', 'fi', 'zh', 'ja', 'ru']
 
-export const MESSAGES: Record<Locale, Messages> = { en, fr }
+export const MESSAGES: Record<Locale, Messages> = { de, en, es, fr, it, pt, 'pt-BR': ptBR, fi, zh, ja, ru }
 
 // English stays at the root, the other languages live under their code: /fr/dashboard.
 export function localize(path: string, locale: Locale): string {

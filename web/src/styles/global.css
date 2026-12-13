@@ -41,4 +41,9 @@
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-accent;
   }
+
+  /* Japanese headings break between phrases rather than inside a word. */
+  :is(h1, h2, h3):lang(ja) {
+    word-break: auto-phrase;
+  }
 }

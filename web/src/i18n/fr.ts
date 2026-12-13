@@ -40,6 +40,7 @@ const fr: Messages = {
     deliveredTo: (to: string) => `Distribué à ${to}`,
     noReport: "Aucun signalement pour l'instant.",
     checked: (when: string) => `vérifié ${when}`,
+    justNow: "à l'instant",
     loading: 'Chargement',
     saving: 'Enregistrement',
     save: 'Enregistrer',

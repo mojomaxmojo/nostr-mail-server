@@ -37,6 +37,7 @@ const en = {
     deliveredTo: (to: string) => `Delivered to ${to}`,
     noReport: 'No report yet.',
     checked: (when: string) => `checked ${when}`,
+    justNow: 'just now',
     loading: 'Loading',
     saving: 'Saving',
     save: 'Save',

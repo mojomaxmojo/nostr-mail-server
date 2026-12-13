@@ -1,5 +1,5 @@
-import { LOCALES, type Locale, localize, MESSAGES } from '../i18n'
-import { ButtonLink, LanguageLink } from './ui'
+import { type Locale, localize, MESSAGES } from '../i18n'
+import { ButtonLink, LanguageMenu } from './ui'
 
 // Rendered at build time: the page needs no script and touches no signer.
 export default function Landing({ locale }: { locale: Locale }) {
@@ -17,9 +17,7 @@ export default function Landing({ locale }: { locale: Locale }) {
           Nostr Mail <span className="font-normal text-muted">{t.app.subtitle.addresses}</span>
         </p>
         <div className="flex items-center gap-5 text-sm">
-          {LOCALES.filter((other) => other !== locale).map((other) => (
-            <LanguageLink key={other} locale={other} href={localize('/', other)} />
-          ))}
+          <LanguageMenu current={locale} href={(other) => localize('/', other)} />
           <ButtonLink variant="quiet" href={localize('/dashboard', locale)}>
             {t.common.signIn}
           </ButtonLink>

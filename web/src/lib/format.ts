@@ -1,5 +1,5 @@
 import { nip19 } from 'nostr-tools'
-import type { Locale } from '../i18n'
+import { type Locale, MESSAGES } from '../i18n'
 
 export function npubOf(pubkey: string): string {
   return nip19.npubEncode(pubkey)
@@ -21,8 +21,6 @@ const UNITS = [
   ['minute', 60],
 ] as const
 
-const JUST_NOW: Record<Locale, string> = { en: 'just now', fr: "à l'instant" }
-
 export function timeAgo(iso: string, locale: Locale, now = Date.now()): string {
   const relative = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' })
   const seconds = Math.round((new Date(iso).getTime() - now) / 1000)
@@ -30,7 +28,7 @@ export function timeAgo(iso: string, locale: Locale, now = Date.now()): string {
     if (Math.abs(seconds) >= size) return relative.format(Math.round(seconds / size), unit)
   }
 
-  return JUST_NOW[locale]
+  return MESSAGES[locale].common.justNow
 }
 
 export function byteSize(bytes: number, locale: Locale): string {

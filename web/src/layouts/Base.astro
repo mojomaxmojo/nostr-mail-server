@@ -32,10 +32,15 @@ const paths = Object.fromEntries(LOCALES.map((code) => [code, localize(path, cod
         if (document.referrer.startsWith(`${location.origin}/`)) {
           localStorage.setItem('nostr-mail.locale', locale)
         } else if (locale === 'en') {
+          // A tag matches with its region first (pt-BR), then on its primary subtag (de-AT reads German).
+          const codes = Object.keys(paths)
+          const match = (tag) => {
+            const [primary, ...subtags] = tag.toLowerCase().split('-')
+            const regional = subtags.map((subtag) => `${primary}-${subtag}`)
+            return codes.find((code) => regional.includes(code.toLowerCase())) ?? codes.find((code) => code === primary)
+          }
           const wanted =
-            localStorage.getItem('nostr-mail.locale') ??
-            navigator.languages.map((tag) => tag.slice(0, 2).toLowerCase()).find((code) => code in paths) ??
-            'en'
+            localStorage.getItem('nostr-mail.locale') ?? navigator.languages.map(match).find(Boolean) ?? 'en'
           if (wanted !== locale && wanted in paths) location.replace(paths[wanted] + location.search + location.hash)
         }
       } catch {}

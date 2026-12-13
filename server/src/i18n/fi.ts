@@ -1,9 +1,8 @@
 import type { Messages } from './en.js'
 
-// Verkko-osoite for a domain, as in Nmail.
 const fi: Messages = {
   refusals: {
-    unopenedWrap: 'Gift wrapia ei voi avata verkko-osoitteen avaimella',
+    unopenedWrap: 'Gift wrapia ei voi avata verkkotunnuksen avaimella',
     notAnEmail: 'Gift wrap ei sisällä sähköpostia',
     noMailFrom: 'Sähköpostissa ei ole mail-from-tagia',
     noRcptTo: 'Sähköpostissa ei ole rcpt-to-tagia',
@@ -21,7 +20,7 @@ const fi: Messages = {
     invalidBlobHash: 'Sähköposti viittaa blobiin virheellisellä tiivisteellä',
     noBlobKey: 'Sähköposti viittaa blobiin kertomatta, miten sen salaus puretaan',
     undecryptableBlob: 'Sähköpostin blobin salausta ei voi purkaa',
-    domainGone: 'Verkko-osoite ei ole enää yhdistetty',
+    domainGone: 'Verkkotunnus ei ole enää yhdistetty',
     keyQuota: (quota) => `Yksi avain lähettää sähköpostia enintään ${quota} vastaanottajalle päivässä`,
     ipQuota: (quota) => `Yksi IP-osoite lähettää sähköpostia enintään ${quota} vastaanottajalle tunnissa`,
     tryLater: (refusal) => `${refusal}, yritä myöhemmin uudelleen`,
@@ -30,7 +29,7 @@ const fi: Messages = {
   },
   deliveryReport: {
     subject: 'Sähköpostia ei toimitettu',
-    mailSystem: (domain) => `Tämä viesti tulee verkko-osoitteen ${domain} sähköpostijärjestelmästä.`,
+    mailSystem: (domain) => `Tämä viesti tulee verkkotunnuksen ${domain} sähköpostijärjestelmästä.`,
     notDelivered: 'Sähköpostiasi ei voitu toimittaa näille vastaanottajille:',
     others: (count) =>
       count === 1

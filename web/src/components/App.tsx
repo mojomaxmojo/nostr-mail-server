@@ -1,5 +1,5 @@
 import { type ComponentType, useEffect, useState, useSyncExternalStore } from 'react'
-import { LOCALES, type Locale, LocaleContext, localize, MESSAGES } from '../i18n'
+import { type Locale, LocaleContext, localize, MESSAGES } from '../i18n'
 import { isKnownAdmin, subscribeToAdmins } from '../lib/admins'
 import { listAccounts, restoreSession, type Signer, signOut, switchAccount } from '../lib/signer'
 import AccountMenu from './AccountMenu'
@@ -9,7 +9,7 @@ import Dashboard from './Dashboard'
 import DomainPage from './DomainPage'
 import SignIn from './SignIn'
 import { useHash } from './Tabs'
-import { LanguageLink } from './ui'
+import { LanguageMenu } from './ui'
 
 interface View {
   area: 'addresses' | 'admin'
@@ -82,13 +82,10 @@ export default function App({ view, locale }: { view: keyof typeof VIEWS; locale
                 onSignOut={leave}
               />
             )}
-            {LOCALES.filter((other) => other !== locale).map((other) => (
-              <LanguageLink
-                key={other}
-                locale={other}
-                href={`${localize(`/${view}`, other)}${window.location.search}${hash && `#${hash}`}`}
-              />
-            ))}
+            <LanguageMenu
+              current={locale}
+              href={(other) => `${localize(`/${view}`, other)}${window.location.search}${hash && `#${hash}`}`}
+            />
           </div>
         </header>
         <main>

@@ -1,5 +1,5 @@
-import { type AnchorHTMLAttributes, type ButtonHTMLAttributes, useEffect, useState } from 'react'
-import { type Locale, MESSAGES, useMessages } from '../i18n'
+import { type AnchorHTMLAttributes, type ButtonHTMLAttributes, useEffect, useRef, useState } from 'react'
+import { LOCALES, type Locale, MESSAGES, useMessages } from '../i18n'
 
 export const TONES = { ok: 'text-ok', wait: 'text-wait', bad: 'text-bad', none: 'text-muted' }
 
@@ -69,12 +69,50 @@ export function CopyButton({ text, label }: { text: string; label: string }) {
   )
 }
 
-// Named in its own language, for a reader who does not understand the current one.
-export function LanguageLink({ locale, href }: { locale: Locale; href: string }) {
+// Each language named in its own, for a reader who does not understand the current one. A <details> opens without
+// script, on the pages rendered at build time.
+export function LanguageMenu({ current, href }: { current: Locale; href: (locale: Locale) => string }) {
+  const menu = useRef<HTMLDetailsElement>(null)
+
+  useEffect(() => {
+    function closeOnClickOutside(event: PointerEvent) {
+      if (menu.current?.open && !menu.current.contains(event.target as Node)) menu.current.open = false
+    }
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key !== 'Escape' || !menu.current?.open) return
+      menu.current.open = false
+      menu.current.querySelector('summary')?.focus()
+    }
+    document.addEventListener('pointerdown', closeOnClickOutside)
+    document.addEventListener('keydown', closeOnEscape)
+    return () => {
+      document.removeEventListener('pointerdown', closeOnClickOutside)
+      document.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [])
+
   return (
-    <a href={href} lang={locale} hrefLang={locale} className="text-muted hover:text-ink">
-      {MESSAGES[locale].language}
-    </a>
+    <details ref={menu} className="relative">
+      <summary className="flex cursor-pointer list-none items-center gap-1.5 text-muted hover:text-ink [&::-webkit-details-marker]:hidden">
+        {MESSAGES[current].language}
+        <span aria-hidden="true">▾</span>
+      </summary>
+      <ul className="absolute top-full right-0 z-10 mt-2 w-52 rounded-md border border-rule bg-surface p-2 shadow-lg">
+        {LOCALES.map((locale) => (
+          <li key={locale}>
+            <a
+              href={href(locale)}
+              lang={locale}
+              hrefLang={locale}
+              aria-current={locale === current ? 'true' : undefined}
+              className={`block rounded px-2 py-1.5 hover:bg-rule/60 ${locale === current ? 'font-medium text-ink' : 'text-muted hover:text-ink'}`}
+            >
+              {MESSAGES[locale].language}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </details>
   )
 }
 

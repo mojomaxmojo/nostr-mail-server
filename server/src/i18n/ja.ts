@@ -24,7 +24,7 @@ const ja: Messages = {
     keyQuota: (quota) => `1 つの鍵がメールを送れる受信者は 1 日 ${quota} 人までです`,
     ipQuota: (quota) => `1 つの IP アドレスがメールを送れる受信者は 1 時間 ${quota} 人までです`,
     tryLater: (refusal) => `${refusal}。しばらくしてからもう一度お試しください`,
-    adminsAsked: (refusal) => `${refusal}。管理者に参加リクエストを送りました`,
+    adminsAsked: (refusal) => `${refusal}。管理者にメンバー申請を送りました`,
     tellAdmins: (refusal, dashboard) => `${refusal}。${dashboard} で自己紹介してください`,
   },
   deliveryReport: {
