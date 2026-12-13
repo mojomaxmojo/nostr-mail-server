@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import type { Language } from './language.js'
+import { type Language, MESSAGES } from './language.js'
 import { encodeWords, fieldValues, rfc5322Date, splitHeader } from './mime.js'
 
 const MAX_RESPONSE_CHARS = 200
@@ -24,37 +24,6 @@ export interface Bounce {
   maxBytes: number
   // Of the sender.
   language: Language
-}
-
-interface ReportText {
-  subject: string
-  intro: (domain: string) => string[]
-  others: (count: number) => string
-}
-
-const REPORT_TEXT: Record<Language, ReportText> = {
-  en: {
-    subject: 'Undelivered Mail Returned to Sender',
-    intro: (domain) => [
-      `This is the mail system of ${domain}.`,
-      '',
-      'Your email could not be delivered to these recipients:',
-    ],
-    others: (count) =>
-      count === 1 ? '1 other recipient did not get it either.' : `${count} other recipients did not get it either.`,
-  },
-  fr: {
-    subject: 'E-mail non distribué',
-    intro: (domain) => [
-      `Ceci est le serveur de messagerie de ${domain}.`,
-      '',
-      "Votre e-mail n'a pas pu être distribué à ces destinataires :",
-    ],
-    others: (count) =>
-      count === 1
-        ? "1 autre destinataire ne l'a pas reçu non plus."
-        : `${count} autres destinataires ne l'ont pas reçu non plus.`,
-  },
 }
 
 // RFC 3464 and RFC 6522: tells the sender which recipients the email did not reach. The headers of the email
@@ -84,7 +53,7 @@ function compose(
   const failed = bounce.failed.slice(0, shown).map(({ address, response }) => ({ address, response: clean(response) }))
   const hidden = bounce.failed.length - shown
   const [originalId] = bounce.original ? fieldValues(bounce.original, 'message-id') : []
-  const text = REPORT_TEXT[bounce.language]
+  const text = MESSAGES[bounce.language].deliveryReport
 
   const lines = [
     `From: Mail Delivery System <MAILER-DAEMON@${bounce.domain}>`,
@@ -102,7 +71,9 @@ function compose(
     `Content-Language: ${bounce.language}`,
     'Content-Transfer-Encoding: 8bit',
     '',
-    ...text.intro(bounce.domain),
+    text.mailSystem(bounce.domain),
+    '',
+    text.notDelivered,
     '',
     ...failed.map(({ address, response }) => `<${address}>: ${response}`),
     ...(hidden ? ['', text.others(hidden)] : []),

@@ -148,7 +148,7 @@ test('each admin reads about a request in the language of their profile, and the
   const address = `${alice.pubkey}@example.com`
   for (const key of [admin, alice]) network.inboxRelays.set(key.pubkey, [`wss://${key.pubkey}.example/`])
   network.languages.set(admin.pubkey, ['fr-FR', 'en'])
-  network.languages.set(otherAdmin.pubkey, ['es', 'en'])
+  network.languages.set(otherAdmin.pubkey, ['ko', 'en'])
   network.languages.set(alice.pubkey, ['fr'])
 
   await ask(alice)

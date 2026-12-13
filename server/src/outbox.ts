@@ -6,7 +6,7 @@ import { deliveryReport, type FailedRecipient } from './bounce.js'
 import type { DeliveryResult, MailTransport } from './delivery.js'
 import { signMessage } from './dkim.js'
 import { MAX_INLINE_MIME_BYTES, sendServerEmail } from './inbound.js'
-import { type Language, pickLanguage, type Translated } from './language.js'
+import { type Language, MESSAGES, type Phrase, pickLanguage } from './language.js'
 import { announceRequest } from './notices.js'
 import {
   checkAuthor,
@@ -182,9 +182,9 @@ export class Outbox {
       if (!(error instanceof Refusal)) throw error
 
       const reason = error instanceof NotMember ? await this.askAdmins(error, ip) : error.text
-      this.logger.info({ wrapId: wrap.id, domain: domain.domain, reason: reason.en }, 'Refused an email')
+      this.logger.info({ wrapId: wrap.id, domain: domain.domain, reason: reason(MESSAGES.en) }, 'Refused an email')
       const language = sender ? await this.languageOf(sender) : 'en'
-      return `${error instanceof RateLimited ? 'rate-limited' : 'blocked'}: ${reason[language]}`
+      return `${error instanceof RateLimited ? 'rate-limited' : 'blocked'}: ${reason(MESSAGES[language])}`
     }
 
     void this.startDue().catch((error) => this.logger.error({ error }, 'The outbox could not deliver'))
@@ -193,7 +193,7 @@ export class Outbox {
 
   // Trying to send asks the admins to make the sender a member, once. Returns the refusal, which says so while they
   // have not answered.
-  private async askAdmins({ text, pubkey, address }: NotMember, ip: string | undefined): Promise<Translated> {
+  private async askAdmins({ text, pubkey, address }: NotMember, ip: string | undefined): Promise<Phrase> {
     let request = await this.repo.findRequest(pubkey)
     if (!request && ip && this.quotas.takeRequest(pubkey, ip)) {
       if (await this.repo.addAttempt(pubkey, address)) {
@@ -205,17 +205,11 @@ export class Outbox {
     }
     if (!request || request.refused) return text
 
-    const asked = {
-      en: `${text.en}. The admins were asked to let it in`,
-      fr: `${text.fr}. Une demande a été transmise aux admins`,
-    }
+    const asked: Phrase = (t) => t.refusals.adminsAsked(text(t))
     if (request.written) return asked
     // In deploy/, the site answers on the MX host.
     const dashboard = `https://${this.mxHost}/dashboard`
-    return {
-      en: `${asked.en}: tell them who you are on ${dashboard}`,
-      fr: `${asked.fr} : dites-leur qui vous êtes sur ${dashboard}`,
-    }
+    return (t) => t.refusals.tellAdmins(asked(t), dashboard)
   }
 
   private async languageOf(pubkey: string): Promise<Language> {
@@ -231,10 +225,7 @@ export class Outbox {
     const { senderPubkey, recipients } = email
     const quota = await this.quotas.exceededRecipients(senderPubkey, recipients.length)
     if (quota !== null) {
-      throw new Refusal({
-        en: `One key sends mail to ${quota} recipients a day at most`,
-        fr: `Une clé envoie des e-mails à ${quota} destinataires par jour au plus`,
-      })
+      throw new Refusal((t) => t.refusals.keyQuota(quota))
     }
     this.checkIpQuota(email, ip)
 
@@ -259,12 +250,9 @@ export class Outbox {
     const quota = ip ? this.quotas.exceededIpRecipients(email.senderPubkey, ip, recipients) : null
     if (quota === null) return
 
-    const limit = {
-      en: `One IP address sends mail to ${quota} recipients an hour at most`,
-      fr: `Une adresse IP envoie des e-mails à ${quota} destinataires par heure au plus`,
-    }
+    const limit: Phrase = (t) => t.refusals.ipQuota(quota)
     if (recipients > quota) throw new Refusal(limit)
-    throw new RateLimited({ en: `${limit.en}, try again later`, fr: `${limit.fr}, réessayez plus tard` })
+    throw new RateLimited((t) => t.refusals.tryLater(limit(t)))
   }
 
   private async attempt(message: OutboundMessage): Promise<void> {
@@ -275,7 +263,7 @@ export class Outbox {
     let mime: Buffer | undefined
     let results: Map<string, DeliveryResult>
     try {
-      if (!domain) throw new Refusal({ en: 'The domain is no longer connected', fr: "Le domaine n'est plus connecté" })
+      if (!domain) throw new Refusal((t) => t.refusals.domainGone)
       email = openOutboundWrap(message.wrap, hexToBytes(domain.bridgePrivateKey))
       await checkBlocked(this.repo, email.senderPubkey)
       mime = await this.loadMime(domain, email)
@@ -363,7 +351,7 @@ export class Outbox {
     try {
       return toCrlf(decryptBlob(bytes, blob.key, blob.nonce))
     } catch {
-      throw new Refusal({ en: 'The email blob cannot be decrypted', fr: "Le blob de l'e-mail ne se déchiffre pas" })
+      throw new Refusal((t) => t.refusals.undecryptableBlob)
     }
   }
 

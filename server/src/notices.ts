@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { npubEncode } from 'nostr-tools/nip19'
 import { findMailbox, POSTMASTER_LOCAL_PART, parseEmailAddress } from './address.js'
 import { sendServerEmail } from './inbound.js'
-import type { Language } from './language.js'
+import { type Language, MESSAGES } from './language.js'
 import { base64Lines, encodeWords, rfc5322Date } from './mime.js'
 import type { PushNotifier } from './push.js'
 import type { RelayNetwork } from './relays.js'
@@ -59,7 +59,7 @@ export async function announceRequest(
   }
 }
 
-// An answer goes to the key that asks.
+// An answer goes to the key that asks. Its message comes last, so that nothing it writes passes for the server's words.
 function requestEmail(
   language: Language,
   domain: string,
@@ -70,52 +70,23 @@ function requestEmail(
   const npub = npubEncode(pubkey)
   // In deploy/, the site answers on the MX host.
   const adminPage = `https://${mxHost}/admin#requests`
-  const lines = message === null ? null : message.split(/\r?\n/)
+  const t = MESSAGES[language].membershipRequest
   return noticeEmail(domain, {
     language,
     to: `${POSTMASTER_LOCAL_PART}@${domain}`,
     replyTo: address ?? undefined,
-    ...REQUEST_EMAIL[language]({ npub, address, adminPage, message: lines }),
+    subject: t.subject(address ?? npub),
+    text: [
+      t.asks,
+      npub,
+      '',
+      t.decide,
+      adminPage,
+      '',
+      ...(address ? [t.reply(address), ''] : []),
+      ...(message === null ? [t.noMessage] : [t.message, '', ...message.split(/\r?\n/)]),
+    ],
   })
-}
-
-interface RequestFacts {
-  npub: string
-  address: string | null
-  adminPage: string
-  message: string[] | null
-}
-
-// The key's message comes last, so that nothing it writes passes for the server's words.
-const REQUEST_EMAIL: Record<Language, (facts: RequestFacts) => Pick<Notice, 'subject' | 'text'>> = {
-  en: ({ npub, address, adminPage, message }) => ({
-    subject: `Membership request from ${address ?? npub}`,
-    text: [
-      'This key asks to become a member of this server:',
-      npub,
-      '',
-      'An admin accepts or refuses it here:',
-      adminPage,
-      '',
-      ...(address ? [`To write to it, answer this email: it goes to ${address}.`, ''] : []),
-      ...(message === null ? ['It tried to send an email, and wrote no message.'] : ['Its message:', '', ...message]),
-    ],
-  }),
-  fr: ({ npub, address, adminPage, message }) => ({
-    subject: `${address ?? npub} demande à devenir membre`,
-    text: [
-      'Cette clé demande à devenir membre de ce serveur :',
-      npub,
-      '',
-      "Un admin l'accepte ou la refuse ici :",
-      adminPage,
-      '',
-      ...(address ? [`Pour lui écrire, répondez à cet e-mail : il part à ${address}.`, ''] : []),
-      ...(message === null
-        ? ["Elle a essayé d'envoyer un e-mail, sans écrire de message."]
-        : ['Son message :', '', ...message]),
-    ],
-  }),
 }
 
 // Tells a key that asked to become a member that it is one. Sent once: an email that no relay takes is lost.
@@ -132,7 +103,15 @@ export async function welcomeMember(
     if (!domain) return
 
     const to = `${address.localPart}@${address.domain}`
-    const write = (language: Language) => noticeEmail(domain.domain, { language, to, ...WELCOME_EMAIL[language](to) })
+    const write = (language: Language) => {
+      const t = MESSAGES[language].welcome
+      return noticeEmail(domain.domain, {
+        language,
+        to,
+        subject: t.subject,
+        text: [t.member, '', t.sendFrom, to, '', t.sendAgain],
+      })
+    }
     const accepted = await sendServerEmail(relays, domain, member.pubkey, write, notify)
     log.info(
       { domain: domain.domain, relays: accepted.length },
@@ -141,31 +120,6 @@ export async function welcomeMember(
   } catch (error) {
     log.error({ error }, 'The email to a new member could not be sent')
   }
-}
-
-const WELCOME_EMAIL: Record<Language, (address: string) => Pick<Notice, 'subject' | 'text'>> = {
-  en: (address) => ({
-    subject: 'You can now send email',
-    text: [
-      'You are now a member of this server.',
-      '',
-      'You can send email from this address, and from the others you create here:',
-      address,
-      '',
-      'If an email was refused before, send it again.',
-    ],
-  }),
-  fr: (address) => ({
-    subject: 'Vous pouvez maintenant envoyer des e-mails',
-    text: [
-      'Vous êtes maintenant membre de ce serveur.',
-      '',
-      'Vous pouvez envoyer des e-mails depuis cette adresse, et depuis les autres que vous créez ici :',
-      address,
-      '',
-      'Si un e-mail a été refusé avant, envoyez-le à nouveau.',
-    ],
-  }),
 }
 
 // The address the key tried to send from while it is still its own, else one it created, else its npub address.
