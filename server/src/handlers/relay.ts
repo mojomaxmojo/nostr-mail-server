@@ -2,7 +2,7 @@ import websocket from '@fastify/websocket'
 import type { FastifyBaseLogger, FastifyInstance } from 'fastify'
 import { verifyEvent } from 'nostr-tools/pure'
 import { asNostrEvent, findTagValue } from '../nostr.js'
-import { checkWrapDate, GIFT_WRAP_KIND, type Outbox, RateLimited } from '../outbox.js'
+import { checkWrapDate, GIFT_WRAP_KIND, type Outbox } from '../outbox.js'
 import type { DomainRepository } from '../types.js'
 
 // Clients move mail over 32 KB to Blossom, so a wrap stays well under this.
@@ -75,10 +75,8 @@ async function take({ repo, outbox, log, ip }: Relay, value: unknown): Promise<R
       return refuse('blocked: not addressed to a domain of this server')
     }
     const refusal = await outbox.receive(wrap, bridgePubkey, ip)
-    return refusal ? ['OK', wrap.id, false, `blocked: ${refusal}`] : ['OK', wrap.id, true, '']
+    return refusal ? ['OK', wrap.id, false, refusal] : ['OK', wrap.id, true, '']
   } catch (error) {
-    if (error instanceof RateLimited) return refuse(`rate-limited: ${error.message}`)
-
     log.error({ wrapId: wrap.id, error }, 'A gift wrap could not be queued')
     // Nostr Mail clients send a rate-limited event again later, and give up on an error.
     return ['OK', wrap.id, false, 'rate-limited: the email cannot be taken now, try again later']

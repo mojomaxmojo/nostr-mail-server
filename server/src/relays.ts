@@ -4,6 +4,7 @@ import { finalizeEvent, type NostrEvent } from 'nostr-tools/pure'
 import { normalizeBlossomUrl } from './blossom.js'
 import { normalizeRelayUrl } from './nostr.js'
 
+export const METADATA_KIND = 0
 export const FOLLOW_LIST_KIND = 3
 export const RELAY_LIST_KIND = 10002
 export const DM_RELAY_LIST_KIND = 10050
@@ -15,6 +16,9 @@ const PUBLISH_TIMEOUT_MS = 10000
 // A list is written by whoever holds the recipient key: cap how many relays or
 // servers one recipient makes us contact.
 const MAX_URLS = 8
+// Bounds what the inbox cache holds for one key.
+const MAX_LANGUAGES = 8
+const LANGUAGE_TAG = /^[a-z]{2,8}(-[a-z\d]{1,8})*$/i
 const INBOX_KEPT_MS = 5 * 60_000
 // A key without inbox relays may publish them any moment, its first mail waiting for them.
 const EMPTY_INBOX_KEPT_MS = 60_000
@@ -29,6 +33,8 @@ export interface Inbox {
   relays: string[]
   blossomServers: string[]
   inboxServers: string[]
+  // NIP-24: the languages of its profile (kind 0), in order of preference.
+  languages: string[]
 }
 
 export interface RelayNetwork {
@@ -53,7 +59,7 @@ export class NostrRelayNetwork implements RelayNetwork {
 
   private async lookUpInbox(pubkey: string): Promise<Inbox> {
     const lists = await this.query(this.indexerRelays(), {
-      kinds: [RELAY_LIST_KIND, DM_RELAY_LIST_KIND, BLOSSOM_SERVER_LIST_KIND, BLOSSOM_INBOX_LIST_KIND],
+      kinds: [METADATA_KIND, RELAY_LIST_KIND, DM_RELAY_LIST_KIND, BLOSSOM_SERVER_LIST_KIND, BLOSSOM_INBOX_LIST_KIND],
       authors: [pubkey],
     })
 
@@ -61,7 +67,7 @@ export class NostrRelayNetwork implements RelayNetwork {
     const relayList = latest(lists, RELAY_LIST_KIND, pubkey)
     if (relayList) {
       const fromWriteRelays = await this.query(writeRelaysOf(relayList), {
-        kinds: [DM_RELAY_LIST_KIND, BLOSSOM_SERVER_LIST_KIND, BLOSSOM_INBOX_LIST_KIND],
+        kinds: [METADATA_KIND, DM_RELAY_LIST_KIND, BLOSSOM_SERVER_LIST_KIND, BLOSSOM_INBOX_LIST_KIND],
         authors: [pubkey],
       })
       lists.push(...fromWriteRelays)
@@ -161,6 +167,7 @@ export function inboxOf(lists: NostrEvent[], pubkey: string): Inbox {
   const dmList = latest(lists, DM_RELAY_LIST_KIND, pubkey)
   const serverList = latest(lists, BLOSSOM_SERVER_LIST_KIND, pubkey)
   const inboxList = latest(lists, BLOSSOM_INBOX_LIST_KIND, pubkey)
+  const profile = latest(lists, METADATA_KIND, pubkey)
   const dmRelays = dmList ? dmRelaysOf(dmList) : []
   const readRelays = relayList ? readRelaysOf(relayList) : []
   const blossomServers = serverList ? blossomServersOf(serverList) : []
@@ -169,7 +176,19 @@ export function inboxOf(lists: NostrEvent[], pubkey: string): Inbox {
     relays: dmRelays.length ? dmRelays : readRelays,
     blossomServers,
     inboxServers: inboxServers.length ? inboxServers : blossomServers,
+    languages: profile ? languagesOf(profile) : [],
   }
+}
+
+export function languagesOf(profile: NostrEvent): string[] {
+  let languages: unknown
+  try {
+    languages = JSON.parse(profile.content).languages
+  } catch {
+    return []
+  }
+  if (!Array.isArray(languages)) return []
+  return languages.filter((tag) => typeof tag === 'string' && LANGUAGE_TAG.test(tag)).slice(0, MAX_LANGUAGES)
 }
 
 export function dmRelaysOf(dmList: NostrEvent): string[] {

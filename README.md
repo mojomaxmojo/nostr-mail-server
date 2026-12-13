@@ -11,7 +11,7 @@ SimpleLogin for Nostr: an email address for your npub. Create addresses for your
 - **NIP-05.** Served by this server once the domain's A record points here, with a certificate on demand, or by the domain's own website, which can relay the path to this server.
 - **Receiving.** SMTP on port 25 with STARTTLS. SPF, DKIM and DMARC are checked, the DNS blocklists an admin picks refuse the servers they list, Rspamd refuses spam, greylists and marks the suspicious mail, and learns from the mail it is sure of, and each message is gift wrapped to the recipients' inbox relays, large ones through Blossom. With an nmail-api to push through, the recipients' phones are notified with the sender and subject.
 - **Sending.** Clients gift wrap the mail to the domain key on the server's own relay. The server DKIM signs it, delivers it to the recipients' MX, retries for four days, and returns a bounce to the sender for the recipients that failed.
-- **Operating.** An admin page lists every domain and member, answers the requests to become one, blocks the keys that abuse the server, shows the abuse reports, checks the server's own DNS, and holds the settings and quotas. The website is in English and French.
+- **Operating.** An admin page lists every domain and member, answers the requests to become one, blocks the keys that abuse the server, shows the abuse reports, checks the server's own DNS, and holds the settings and quotas. The website is in English and French, and so are the emails the server writes itself and the reasons its relay refuses an email for, in the first of these languages the key lists in its profile (NIP-24).
 
 ## Layout
 

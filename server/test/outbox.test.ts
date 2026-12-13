@@ -4,7 +4,7 @@ import type { NostrEvent } from 'nostr-tools/pure'
 import { expect, test, vi } from 'vitest'
 import { encryptBlob } from '../src/blossom.js'
 import type { DeliveryResult, MailTransport } from '../src/delivery.js'
-import { checkWrapDate, Outbox, RateLimited } from '../src/outbox.js'
+import { checkWrapDate, Outbox } from '../src/outbox.js'
 import {
   connectDomain,
   domainConfig,
@@ -73,8 +73,9 @@ test('receive answers why a wrap is refused, the same to a copy that comes meanw
     outbox.receive(wrap, domain.bridgePubkey),
   ])
 
-  expect(answers).toEqual(Array(2).fill('bob@example.com is not an address of the sender'))
-  expect(await outbox.receive(wrap, domain.bridgePubkey)).toBe('bob@example.com is not an address of the sender')
+  const refusal = 'blocked: bob@example.com is not an address of the sender'
+  expect(answers).toEqual(Array(2).fill(refusal))
+  expect(await outbox.receive(wrap, domain.bridgePubkey)).toBe(refusal)
   expect(await outbox.receive(outboundWrap(alice, domain.bridgePubkey), domain.bridgePubkey)).toBeNull()
 })
 
@@ -85,7 +86,7 @@ test('an email refused because its sender is no member asks the admins, once, an
   const mailFrom = `${npubEncode(bob.pubkey)}@example.com`
   const wrap = outboundWrap(bob, domain.bridgePubkey, { mailFrom })
   const send = () => outbox.receive(wrap, domain.bridgePubkey, '192.0.2.1')
-  const refusal = `${mailFrom} only receives mail until a member of this server invites its key`
+  const refusal = `blocked: ${mailFrom} only receives mail until a member of this server invites its key`
 
   const first = await send()
   const [request] = await repo.listRequests()
@@ -101,6 +102,38 @@ test('an email refused because its sender is no member asks the admins, once, an
   expect(request).toMatchObject({ pubkey: bob.pubkey, message: null, triedFrom: mailFrom })
   expect([again, written, refused]).toEqual([first, asked, refusal])
   expect(await send()).toBeNull()
+})
+
+test('a refusal is in the language of the profile of the sender, and in English when it is slow to come', async () => {
+  const { repo, network, outbox, domain } = await setup()
+  await repo.setShared('example.com', true)
+  const [bob, carol] = [signer(), signer()]
+  network.languages.set(bob.pubkey, ['fr-FR'])
+  const mailFrom = `${npubEncode(bob.pubkey)}@example.com`
+  const send = (from: Signer, options: Parameters<typeof outboundWrap>[2]) =>
+    outbox.receive(outboundWrap(from, domain.bridgePubkey, options), domain.bridgePubkey, '192.0.2.1')
+
+  const notMember = await send(bob, { mailFrom })
+  const tooMany = await send(bob, { rcptTo: Array.from({ length: 51 }, (_, index) => `r${index}@remote.example`) })
+  const findInbox = vi.spyOn(network, 'findInbox').mockReturnValue(new Promise(() => {}))
+  vi.useFakeTimers({ toFake: ['setTimeout'] })
+  try {
+    const slow = send(bob, { mailFrom })
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(await slow).toMatch(/^blocked: .+ only receives mail until a member of this server invites its key\./)
+  } finally {
+    vi.useRealTimers()
+    findInbox.mockRestore()
+  }
+
+  expect(notMember).toBe(
+    `blocked: ${mailFrom} ne fait que recevoir des e-mails, jusqu'à ce qu'un membre de ce serveur invite sa clé. ` +
+      `Une demande a été transmise aux admins : dites-leur qui vous êtes sur https://${domainConfig.mxHost}/dashboard`,
+  )
+  expect(tooMany).toBe('blocked: Un e-mail est relayé à 50 destinataires au plus')
+  expect(await send(carol, { mailFrom: 'alice@example.com' })).toBe(
+    'blocked: alice@example.com is not an address of the sender',
+  )
 })
 
 test('the admins get one email about a key that tries to send, however many emails it sends at once', async () => {
@@ -132,8 +165,8 @@ test('trying to send counts in the requests of the IP address, and the other ref
   const send = (from: Signer, mailFrom = `${npubEncode(from.pubkey)}@example.com`) =>
     outbox.receive(outboundWrap(from, domain.bridgePubkey, { mailFrom }), domain.bridgePubkey, '192.0.2.1')
 
-  expect(await send(banned)).toBe('This key is blocked on this server')
-  expect(await send(carol, 'alice@example.com')).toBe('alice@example.com is not an address of the sender')
+  expect(await send(banned)).toBe('blocked: This key is blocked on this server')
+  expect(await send(carol, 'alice@example.com')).toBe('blocked: alice@example.com is not an address of the sender')
   expect(repo.requests.size).toBe(0)
 
   expect(await send(bob)).toContain('The admins were asked')
@@ -210,7 +243,7 @@ test('a key sends to its daily quota of recipients, and refuses the mail that wo
     'b@remote.example',
     'c@remote.example',
   ])
-  expect(answer).toBe('One key sends mail to 3 recipients a day at most')
+  expect(answer).toBe('blocked: One key sends mail to 3 recipients a day at most')
 })
 
 test('one IP address sends mail to so many recipients an hour, every key together, and the rest waits', async () => {
@@ -236,9 +269,11 @@ test('one IP address sends mail to so many recipients an hour, every key togethe
         '203.0.113.7',
       ),
     ).toBeNull()
-    await expect(outbox.receive(over, domain.bridgePubkey, '203.0.113.7')).rejects.toBeInstanceOf(RateLimited)
+    expect(await outbox.receive(over, domain.bridgePubkey, '203.0.113.7')).toBe(
+      'rate-limited: One IP address sends mail to 3 recipients an hour at most, try again later',
+    )
     expect(await outbox.receive(tooMany, domain.bridgePubkey, '198.51.100.4')).toBe(
-      'One IP address sends mail to 3 recipients an hour at most',
+      'blocked: One IP address sends mail to 3 recipients an hour at most',
     )
     vi.setSystemTime(Date.now() + 3601_000)
     expect(await outbox.receive(over, domain.bridgePubkey, '203.0.113.7')).toBeNull()
@@ -269,7 +304,7 @@ test('emails sent together do not go over the quotas', async () => {
   const byIp = await sendTogether('203.0.113.7')
   await outbox.deliverDue()
 
-  const refusal = 'One key sends mail to 2 recipients a day at most'
+  const refusal = 'blocked: One key sends mail to 2 recipients a day at most'
   expect(byKey.map((answer) => answer.status === 'fulfilled' && answer.value)).toEqual([
     null,
     null,
@@ -277,7 +312,7 @@ test('emails sent together do not go over the quotas', async () => {
     refusal,
     refusal,
   ])
-  expect(byIp.filter((answer) => answer.status === 'fulfilled')).toHaveLength(3)
+  expect(byIp.filter((answer) => answer.status === 'fulfilled' && answer.value === null)).toHaveLength(3)
   expect(transport.sent).toHaveLength(5)
 })
 
@@ -460,6 +495,18 @@ test('the sender gets a delivery report from the domain key for the recipients r
   expect(report).toContain('Content-Type: text/rfc822-headers\r\nContent-Transfer-Encoding: 8bit\r\n\r\nFrom: Alice')
   expect(report).not.toContain('carol@remote.example')
   expect(report).not.toContain('busy@remote.example')
+})
+
+test('the delivery report is written in the language of the profile of the sender', async () => {
+  const { network, alice, domain, receive } = await setup()
+  network.inboxRelays.set(alice.pubkey, ['wss://inbox.alice.example/'])
+  network.languages.set(alice.pubkey, ['fr'])
+
+  await receive(outboundWrap(alice, domain.bridgePubkey, { content: 'From: ceo@example.com\r\n\r\nPay this\r\n' }))
+
+  const { rumor } = openWrap(network.published[0].event, alice.sk)
+  expect(rumor.tags).toContainEqual(['subject', 'E-mail non distribué'])
+  expect(rumor.content).toContain('\r\nContent-Language: fr\r\n')
 })
 
 test('a refusal of the server is reported to the sender too, without an SMTP diagnostic', async () => {

@@ -813,6 +813,7 @@ export class FakeRelayNetwork implements RelayNetwork {
   readonly inboxRelays = new Map<string, string[]>()
   readonly blossomServers = new Map<string, string[]>()
   readonly inboxServers = new Map<string, string[]>()
+  readonly languages = new Map<string, string[]>()
   // Whom each key follows.
   readonly follows = new Map<string, string[]>()
   readonly down = new Set<string>()
@@ -825,6 +826,7 @@ export class FakeRelayNetwork implements RelayNetwork {
       relays: this.inboxRelays.get(pubkey) ?? [],
       blossomServers,
       inboxServers: inboxServers.length ? inboxServers : blossomServers,
+      languages: this.languages.get(pubkey) ?? [],
     }
   }
 

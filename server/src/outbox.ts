@@ -6,6 +6,7 @@ import { deliveryReport, type FailedRecipient } from './bounce.js'
 import type { DeliveryResult, MailTransport } from './delivery.js'
 import { signMessage } from './dkim.js'
 import { MAX_INLINE_MIME_BYTES, sendServerEmail } from './inbound.js'
+import { type Language, pickLanguage, type Translated } from './language.js'
 import { announceRequest } from './notices.js'
 import {
   checkAuthor,
@@ -14,7 +15,9 @@ import {
   NotMember,
   type OutboundEmail,
   openOutboundWrap,
+  outboundEmailOf,
   Refusal,
+  unwrapOutbound,
 } from './outbound.js'
 import { NO_PUSH, type PushNotifier } from './push.js'
 import { QuotaKeeper } from './quotas.js'
@@ -39,9 +42,11 @@ export const MAX_WRAP_AGE_SECONDS = 2 * 24 * 3600 + GIVE_UP_MS / 1000
 const KEEP_MS = 7 * 24 * 3600_000
 // A client may upload a blob well before its wrap gets through, one past its hourly quota for instance.
 const UNCLAIMED_BLOB_MS = 24 * 3600_000
+// A refusal waits no longer for the profile of the sender, then goes in English. The lookup goes on for the next one.
+const LANGUAGE_WAIT_MS = 2000
 
 // The wrap is not taken for now: the client sends it again later.
-export class RateLimited extends Error {}
+export class RateLimited extends Refusal {}
 
 export interface OutboxLogger {
   info(details: object, message: string): void
@@ -100,8 +105,8 @@ export class Outbox {
     }
   }
 
-  // Returns why the wrap is refused, or null once it is queued or was queued before. A copy that comes while
-  // the wrap is checked gets the same answer. The IP address is the client's.
+  // Returns the NIP-01 message the wrap is refused with, in the language of the sender, or null once it is queued or
+  // was queued before. A copy that comes while the wrap is checked gets the same answer. The IP address is the client's.
   receive(wrap: NostrEvent, bridgePubkey: string, ip?: string): Promise<string | null> {
     const handling = this.handling.get(wrap.id)
     if (handling) return handling
@@ -165,17 +170,21 @@ export class Outbox {
     const domain = await this.repo.findDomainByBridgePubkey(bridgePubkey)
     if (!domain) return null
 
+    let sender: string | undefined
     try {
-      const email = openOutboundWrap(wrap, hexToBytes(domain.bridgePrivateKey))
+      const rumor = unwrapOutbound(wrap, hexToBytes(domain.bridgePrivateKey))
+      sender = rumor.pubkey
+      const email = outboundEmailOf(rumor)
       await checkSender(this.repo, domain, email, this.admins)
       // In turn, or several emails sent together would each fit in what is left of the quotas.
       await this.queueInTurn(() => this.queueWithinQuotas(wrap, domain, email, ip))
     } catch (error) {
       if (!(error instanceof Refusal)) throw error
 
-      const reason = error instanceof NotMember ? await this.askAdmins(error, ip) : error.message
-      this.logger.info({ wrapId: wrap.id, domain: domain.domain, reason }, 'Refused an email')
-      return reason
+      const reason = error instanceof NotMember ? await this.askAdmins(error, ip) : error.text
+      this.logger.info({ wrapId: wrap.id, domain: domain.domain, reason: reason.en }, 'Refused an email')
+      const language = sender ? await this.languageOf(sender) : 'en'
+      return `${error instanceof RateLimited ? 'rate-limited' : 'blocked'}: ${reason[language]}`
     }
 
     void this.startDue().catch((error) => this.logger.error({ error }, 'The outbox could not deliver'))
@@ -184,7 +193,7 @@ export class Outbox {
 
   // Trying to send asks the admins to make the sender a member, once. Returns the refusal, which says so while they
   // have not answered.
-  private async askAdmins({ message, pubkey, address }: NotMember, ip: string | undefined): Promise<string> {
+  private async askAdmins({ text, pubkey, address }: NotMember, ip: string | undefined): Promise<Translated> {
     let request = await this.repo.findRequest(pubkey)
     if (!request && ip && this.quotas.takeRequest(pubkey, ip)) {
       if (await this.repo.addAttempt(pubkey, address)) {
@@ -194,17 +203,39 @@ export class Outbox {
       }
       request = await this.repo.findRequest(pubkey)
     }
-    if (!request || request.refused) return message
+    if (!request || request.refused) return text
 
-    const asked = `${message}. The admins were asked to let it in`
+    const asked = {
+      en: `${text.en}. The admins were asked to let it in`,
+      fr: `${text.fr}. Une demande a été transmise aux admins`,
+    }
+    if (request.written) return asked
     // In deploy/, the site answers on the MX host.
-    return request.written ? asked : `${asked}: tell them who you are on https://${this.mxHost}/dashboard`
+    const dashboard = `https://${this.mxHost}/dashboard`
+    return {
+      en: `${asked.en}: tell them who you are on ${dashboard}`,
+      fr: `${asked.fr} : dites-leur qui vous êtes sur ${dashboard}`,
+    }
+  }
+
+  private async languageOf(pubkey: string): Promise<Language> {
+    const languages = this.relays.findInbox(pubkey).then(
+      (inbox) => inbox.languages,
+      () => [],
+    )
+    const timeout = new Promise<string[]>((resolve) => setTimeout(resolve, LANGUAGE_WAIT_MS, []).unref())
+    return pickLanguage(await Promise.race([languages, timeout]))
   }
 
   private async queueWithinQuotas(wrap: NostrEvent, domain: Domain, email: OutboundEmail, ip?: string): Promise<void> {
     const { senderPubkey, recipients } = email
     const quota = await this.quotas.exceededRecipients(senderPubkey, recipients.length)
-    if (quota !== null) throw new Refusal(`One key sends mail to ${quota} recipients a day at most`)
+    if (quota !== null) {
+      throw new Refusal({
+        en: `One key sends mail to ${quota} recipients a day at most`,
+        fr: `Une clé envoie des e-mails à ${quota} destinataires par jour au plus`,
+      })
+    }
     this.checkIpQuota(email, ip)
 
     await this.repo.addOutboundMessage({
@@ -228,9 +259,12 @@ export class Outbox {
     const quota = ip ? this.quotas.exceededIpRecipients(email.senderPubkey, ip, recipients) : null
     if (quota === null) return
 
-    const limit = `One IP address sends mail to ${quota} recipients an hour at most`
+    const limit = {
+      en: `One IP address sends mail to ${quota} recipients an hour at most`,
+      fr: `Une adresse IP envoie des e-mails à ${quota} destinataires par heure au plus`,
+    }
     if (recipients > quota) throw new Refusal(limit)
-    throw new RateLimited(`${limit}, try again later`)
+    throw new RateLimited({ en: `${limit.en}, try again later`, fr: `${limit.fr}, réessayez plus tard` })
   }
 
   private async attempt(message: OutboundMessage): Promise<void> {
@@ -241,7 +275,7 @@ export class Outbox {
     let mime: Buffer | undefined
     let results: Map<string, DeliveryResult>
     try {
-      if (!domain) throw new Refusal('The domain is no longer connected')
+      if (!domain) throw new Refusal({ en: 'The domain is no longer connected', fr: "Le domaine n'est plus connecté" })
       email = openOutboundWrap(message.wrap, hexToBytes(domain.bridgePrivateKey))
       await checkBlocked(this.repo, email.senderPubkey)
       mime = await this.loadMime(domain, email)
@@ -285,16 +319,18 @@ export class Outbox {
     { failed, original, arrivalDate }: { failed: FailedRecipient[]; original?: Buffer; arrivalDate: Date },
   ): Promise<void> {
     try {
-      const report = deliveryReport({
-        domain: domain.domain,
-        reportingMta: this.mxHost,
-        mailFrom: email.mailFrom,
-        arrivalDate,
-        failed,
-        original,
-        maxBytes: MAX_INLINE_MIME_BYTES,
-      })
-      const accepted = await sendServerEmail(this.relays, domain, email.senderPubkey, report)
+      const write = (language: Language) =>
+        deliveryReport({
+          domain: domain.domain,
+          reportingMta: this.mxHost,
+          mailFrom: email.mailFrom,
+          arrivalDate,
+          failed,
+          original,
+          maxBytes: MAX_INLINE_MIME_BYTES,
+          language,
+        })
+      const accepted = await sendServerEmail(this.relays, domain, email.senderPubkey, write)
       this.logger.info(
         { domain: domain.domain, recipients: failed.length, relays: accepted.length },
         accepted.length ? 'Returned a delivery report to the sender' : 'No relay took the delivery report',
@@ -327,7 +363,7 @@ export class Outbox {
     try {
       return toCrlf(decryptBlob(bytes, blob.key, blob.nonce))
     } catch {
-      throw new Refusal('The email blob cannot be decrypted')
+      throw new Refusal({ en: 'The email blob cannot be decrypted', fr: "Le blob de l'e-mail ne se déchiffre pas" })
     }
   }
 

@@ -8,6 +8,7 @@ import {
   followersIn,
   type Inbox,
   inboxOf,
+  languagesOf,
   latest,
   readRelaysOf,
   writeRelaysOf,
@@ -18,6 +19,10 @@ const alice = signer()
 
 function list(kind: number, tags: string[][], createdAt = 1000, sk = alice.sk) {
   return finalizeEvent({ kind, tags, content: '', created_at: createdAt }, sk)
+}
+
+function profile(content: string, createdAt = 1000) {
+  return finalizeEvent({ kind: 0, tags: [], content, created_at: createdAt }, alice.sk)
 }
 
 test('normalizeRelayUrl keeps public wss:// relays only', () => {
@@ -114,14 +119,16 @@ test('inboxOf prefers the DM relays and falls back on the NIP-65 read relays', (
     relays: ['wss://dm.example.com/'],
     blossomServers: ['https://blossom.example.com'],
     inboxServers: ['https://blossom.example.com'],
+    languages: [],
   })
   expect(inboxOf([relayList], alice.pubkey)).toEqual({
     relays: ['wss://read.example.com/'],
     blossomServers: [],
     inboxServers: [],
+    languages: [],
   })
   expect(inboxOf([relayList, unusableDmList], alice.pubkey).relays).toEqual(['wss://read.example.com/'])
-  expect(inboxOf([], alice.pubkey)).toEqual({ relays: [], blossomServers: [], inboxServers: [] })
+  expect(inboxOf([], alice.pubkey)).toEqual({ relays: [], blossomServers: [], inboxServers: [], languages: [] })
 })
 
 test('inboxOf takes the inbox servers for the blobs sent to the key, and else its own Blossom servers', () => {
@@ -140,6 +147,32 @@ test('inboxOf takes the inbox servers for the blobs sent to the key, and else it
   expect(inboxOf([serverList, unusableInboxList], alice.pubkey).inboxServers).toEqual(['https://blossom.example.com'])
 })
 
+test('inboxOf takes the languages of the newest profile, in its order', () => {
+  const old = profile(JSON.stringify({ name: 'alice', languages: ['en'] }), 1000)
+  const current = profile(JSON.stringify({ name: 'alice', languages: ['fr-FR', 'en'] }), 2000)
+
+  expect(inboxOf([current, old], alice.pubkey).languages).toEqual(['fr-FR', 'en'])
+  expect(inboxOf([old], alice.pubkey).languages).toEqual(['en'])
+})
+
+test('languagesOf keeps the BCP 47 tags of a profile and nothing from a broken one', () => {
+  const tags = ['es-AR', 'en-US', 'not a tag', 42, '', 'zh-Hant-TW', ...Array.from({ length: 10 }, () => 'de')]
+
+  expect(languagesOf(profile(JSON.stringify({ languages: tags })))).toEqual([
+    'es-AR',
+    'en-US',
+    'zh-Hant-TW',
+    'de',
+    'de',
+    'de',
+    'de',
+    'de',
+  ])
+  for (const content of ['', '{', 'null', '42', '{"languages":"fr"}', '{"name":"alice"}']) {
+    expect(languagesOf(profile(content)), content).toEqual([])
+  }
+})
+
 test('blossomServersOf keeps public https:// servers', () => {
   const serverList = list(10063, [
     ['server', 'https://Blossom.Example.com/'],
@@ -153,8 +186,8 @@ test('blossomServersOf keeps public https:// servers', () => {
 
 test('an inbox is looked up once in five minutes, an empty one once a minute, and a failed lookup again', async () => {
   const inboxes: Record<string, Inbox> = {
-    full: { relays: ['wss://inbox.example.org/'], blossomServers: [], inboxServers: [] },
-    empty: { relays: [], blossomServers: [], inboxServers: [] },
+    full: { relays: ['wss://inbox.example.org/'], blossomServers: [], inboxServers: [], languages: [] },
+    empty: { relays: [], blossomServers: [], inboxServers: [], languages: [] },
   }
   const lookups: string[] = []
   let now = 0

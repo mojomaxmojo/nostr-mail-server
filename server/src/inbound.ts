@@ -3,6 +3,7 @@ import { wrapEvent } from 'nostr-tools/nip59'
 import type { NostrEvent } from 'nostr-tools/pure'
 import { hexToBytes } from 'nostr-tools/utils'
 import type { EncryptedBlob } from './blossom.js'
+import { type Language, pickLanguage } from './language.js'
 import { type EmailSummary, NO_PUSH, type PushNotifier, summarizeEmail } from './push.js'
 import type { RelayNetwork } from './relays.js'
 import type { Domain } from './types.js'
@@ -42,20 +43,21 @@ export function wrapInboundEmail(email: InboundEmail, writerKey: Uint8Array, rec
   )
 }
 
-// Sends a key an email the server writes itself, small enough to go inline, with the null reverse-path of automatic
-// mail (RFC 5321 4.5.5). Returns the relays that took it.
+// Sends a key an email the server writes itself, in the language of its profile, small enough to go inline, with the
+// null reverse-path of automatic mail (RFC 5321 4.5.5). Returns the relays that took it.
 export async function sendServerEmail(
   network: RelayNetwork,
   domain: Domain,
   recipientPubkey: string,
-  message: Buffer,
+  write: (language: Language) => Buffer,
   notify: PushNotifier = NO_PUSH,
 ): Promise<string[]> {
+  const { relays, languages } = await network.findInbox(recipientPubkey)
+  const message = write(pickLanguage(languages))
   const domainKey = hexToBytes(domain.bridgePrivateKey)
   const summary = summarizeEmail(message)
   const email = { mailFrom: '', emailId: emailIdOf(message), summary, body: { mime: message.toString('utf8') } }
   const wrap = wrapInboundEmail(email, domainKey, recipientPubkey)
-  const { relays } = await network.findInbox(recipientPubkey)
   // Before publishing, as for the mail received over SMTP.
   if (relays.length) await notify({ recipientPubkey, relays, wrap, email: summary })
   return network.publish(relays, wrap, domainKey)

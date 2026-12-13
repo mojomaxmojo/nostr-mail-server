@@ -4,6 +4,7 @@ import type { NostrEvent } from 'nostr-tools/pure'
 import { findNpubPubkey, normalizeRecipient, parseEmailAddress } from './address.js'
 import type { EncryptedBlob } from './blossom.js'
 import { EMAIL_KIND } from './inbound.js'
+import type { Translated } from './language.js'
 import { fieldValues } from './mime.js'
 import { decodeKeyLocalPart, findTagValue } from './nostr.js'
 import { sendsMail } from './records.js'
@@ -12,17 +13,21 @@ import type { Domain, DomainRepository } from './types.js'
 export const MAX_OUTBOUND_RECIPIENTS = 50
 const SHA256 = /^[0-9a-f]{64}$/
 
-// Why a wrap addressed to a domain key is not sent. It is checked anew when it comes again.
-export class Refusal extends Error {}
+// Why a wrap addressed to a domain key is not sent, in English as its message. It is checked anew when it comes again.
+export class Refusal extends Error {
+  constructor(readonly text: Translated) {
+    super(text.en)
+  }
+}
 
 // The sender writes from its own address, and would send if it were a member.
 export class NotMember extends Refusal {
   constructor(
-    message: string,
+    text: Translated,
     readonly pubkey: string,
     readonly address: string,
   ) {
-    super(message)
+    super(text)
   }
 }
 
@@ -40,21 +45,30 @@ export interface OutboundEmail {
 
 // Nostr Mail core: a client sends mail for legacy recipients as a kind 1301
 // rumor gift wrapped to the _smtp key of its own domain, the SMTP envelope in
-// `mail-from` and `rcpt-to` tags. unwrapEvent checks that the seal's signer
-// wrote the rumor.
+// `mail-from` and `rcpt-to` tags.
 export function openOutboundWrap(wrap: NostrEvent, domainKey: Uint8Array): OutboundEmail {
-  let rumor: NostrEvent
+  return outboundEmailOf(unwrapOutbound(wrap, domainKey))
+}
+
+// The rumor, written by the sender: unwrapEvent checks that the seal's signer wrote it.
+export function unwrapOutbound(wrap: NostrEvent, domainKey: Uint8Array): NostrEvent {
   try {
-    rumor = unwrapEvent(wrap, domainKey) as NostrEvent
+    return unwrapEvent(wrap, domainKey) as NostrEvent
   } catch {
-    throw new Refusal('The gift wrap cannot be opened with the domain key')
+    throw new Refusal({
+      en: 'The gift wrap cannot be opened with the domain key',
+      fr: "Le gift wrap ne s'ouvre pas avec la clé du domaine",
+    })
   }
+}
+
+export function outboundEmailOf(rumor: NostrEvent): OutboundEmail {
   if (rumor.kind !== EMAIL_KIND || typeof rumor.content !== 'string' || !isTagList(rumor.tags)) {
-    throw new Refusal('The gift wrap does not hold an email')
+    throw new Refusal({ en: 'The gift wrap does not hold an email', fr: "Le gift wrap ne contient pas d'e-mail" })
   }
 
   const mailFrom = findTagValue(rumor.tags, 'mail-from')
-  if (!mailFrom) throw new Refusal('The email has no mail-from tag')
+  if (!mailFrom) throw new Refusal({ en: 'The email has no mail-from tag', fr: "L'e-mail n'a pas de tag mail-from" })
 
   return { senderPubkey: rumor.pubkey, mailFrom, recipients: recipientsOf(rumor.tags), body: bodyOf(rumor) }
 }
@@ -66,14 +80,20 @@ export async function checkSender(
   email: OutboundEmail,
   admins: string[],
 ): Promise<void> {
-  if (!sendsMail(domain))
-    throw new Refusal(`${domain.domain} does not send mail until its SPF and DKIM records are found`)
+  if (!sendsMail(domain)) {
+    throw new Refusal({
+      en: `${domain.domain} does not send mail until its SPF and DKIM records are found`,
+      fr: `${domain.domain} n'envoie pas d'e-mails tant que ses enregistrements SPF et DKIM ne sont pas trouvés`,
+    })
+  }
   await checkBlocked(repo, email.senderPubkey)
   await checkAddress(repo, domain, email.mailFrom, email.senderPubkey, admins)
 }
 
 export async function checkBlocked(repo: DomainRepository, pubkey: string): Promise<void> {
-  if (await repo.isBlockedKey(pubkey)) throw new Refusal('This key is blocked on this server')
+  if (await repo.isBlockedKey(pubkey)) {
+    throw new Refusal({ en: 'This key is blocked on this server', fr: 'Cette clé est bloquée sur ce serveur' })
+  }
 }
 
 // DMARC aligns the From address with the domain's DKIM signature, so it has to
@@ -87,7 +107,12 @@ export async function checkAuthor(
 ): Promise<void> {
   const fields = fieldValues(mime, 'from')
   const addresses = fields.length === 1 ? addressparser(fields[0], { flatten: true }) : []
-  if (addresses.length !== 1) throw new Refusal('The email needs a From field with one address')
+  if (addresses.length !== 1) {
+    throw new Refusal({
+      en: 'The email needs a From field with one address',
+      fr: "L'e-mail doit avoir un champ From avec une seule adresse",
+    })
+  }
 
   const [{ address }] = addresses
   await checkAddress(repo, domain, address, senderPubkey, admins)
@@ -112,18 +137,25 @@ async function checkAddress(
       const given = stored && (stored.createdBy !== pubkey || domain.catchAllPubkey === pubkey)
       if (given || admins.includes(pubkey) || (await repo.findMember(pubkey))) return
       throw new NotMember(
-        `${address} only receives mail until a member of this server invites its key`,
+        {
+          en: `${address} only receives mail until a member of this server invites its key`,
+          fr: `${address} ne fait que recevoir des e-mails, jusqu'à ce qu'un membre de ce serveur invite sa clé`,
+        },
         pubkey,
         `${parsed.localPart}@${parsed.domain}`,
       )
     }
     if (decodeKeyLocalPart(parsed.localPart) === pubkey) {
-      throw new Refusal(
-        `${address} does not exist: ${domain.domain} is not open to everyone, and its key has no public address there`,
-      )
+      throw new Refusal({
+        en: `${address} does not exist: ${domain.domain} is not open to everyone, and its key has no public address there`,
+        fr: `${address} n'existe pas : ${domain.domain} n'est pas ouvert à tous, et sa clé n'y a pas d'adresse publique`,
+      })
     }
   }
-  throw new Refusal(`${address} is not an address of the sender`)
+  throw new Refusal({
+    en: `${address} is not an address of the sender`,
+    fr: `${address} n'est pas une adresse de l'expéditeur`,
+  })
 }
 
 function recipientsOf(tags: string[][]): string[] {
@@ -132,13 +164,21 @@ function recipientsOf(tags: string[][]): string[] {
     if (name !== 'rcpt-to') continue
 
     const recipient = normalizeRecipient(value ?? '')
-    if (!recipient) throw new Refusal(`${value} is not an address mail can be relayed to`)
+    if (!recipient) {
+      throw new Refusal({
+        en: `${value} is not an address mail can be relayed to`,
+        fr: `${value} n'est pas une adresse à laquelle relayer un e-mail`,
+      })
+    }
     recipients.set(recipient.toLowerCase(), recipient)
   }
 
-  if (!recipients.size) throw new Refusal('The email has no rcpt-to tag')
+  if (!recipients.size) throw new Refusal({ en: 'The email has no rcpt-to tag', fr: "L'e-mail n'a pas de tag rcpt-to" })
   if (recipients.size > MAX_OUTBOUND_RECIPIENTS) {
-    throw new Refusal(`An email is relayed to at most ${MAX_OUTBOUND_RECIPIENTS} recipients`)
+    throw new Refusal({
+      en: `An email is relayed to at most ${MAX_OUTBOUND_RECIPIENTS} recipients`,
+      fr: `Un e-mail est relayé à ${MAX_OUTBOUND_RECIPIENTS} destinataires au plus`,
+    })
   }
   return [...recipients.values()]
 }
@@ -147,17 +187,25 @@ function recipientsOf(tags: string[][]): string[] {
 function bodyOf({ content, tags }: NostrEvent): OutboundBody {
   const sha256 = findTagValue(tags, 'x')
   if (!sha256) {
-    if (!content) throw new Refusal('The email is empty')
+    if (!content) throw new Refusal({ en: 'The email is empty', fr: "L'e-mail est vide" })
     return { mime: content }
   }
-  if (!SHA256.test(sha256)) throw new Refusal('The email points to a blob by an invalid hash')
+  if (!SHA256.test(sha256)) {
+    throw new Refusal({
+      en: 'The email points to a blob by an invalid hash',
+      fr: "L'e-mail désigne un blob par un hash invalide",
+    })
+  }
 
   const algorithm = findTagValue(tags, 'encryption-algorithm')
   const key = findTagValue(tags, 'decryption-key')
   const nonce = findTagValue(tags, 'decryption-nonce')
   if (algorithm === undefined && key === undefined && nonce === undefined) return { blob: { sha256 } }
   if (algorithm !== 'aes-gcm' || !key || !nonce) {
-    throw new Refusal('The email points to a blob it gives no way to decrypt')
+    throw new Refusal({
+      en: 'The email points to a blob it gives no way to decrypt',
+      fr: "L'e-mail désigne un blob sans donner de quoi le déchiffrer",
+    })
   }
   return { blob: { sha256, key, nonce } }
 }

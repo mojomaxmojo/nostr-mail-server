@@ -10,6 +10,7 @@ function bounce(changes: Partial<Bounce> = {}): Bounce {
     failed: [{ address: 'bob@remote.example', response: '550 5.1.1 No such user' }],
     original: Buffer.from('From: alice@example.com\r\nSubject: Hi\r\n\r\nHello\r\n'),
     maxBytes: 16 * 1024,
+    language: 'en',
     ...changes,
   }
 }
@@ -46,4 +47,21 @@ test('a report past the size leaves the headers out, then counts the recipients 
   const listed = text.match(/^Final-Recipient: /gm)?.length ?? 0
   expect(listed).toBeGreaterThan(10)
   expect(text).toContain(`${50 - listed} other recipients did not get it either.`)
+})
+
+test('the report is written in the language of the sender, its machine-readable part as it is', () => {
+  const failed = [
+    { address: 'bob@remote.example', response: '550 5.1.1 No such user' },
+    { address: 'carol@remote.example', response: `550 5.1.1 ${'x'.repeat(150)}` },
+  ]
+
+  const report = deliveryReport(bounce({ failed, language: 'fr', maxBytes: 1200 })).toString()
+
+  expect(report).toContain('\r\nSubject: E-mail non =?UTF-8?Q?distribu=C3=A9?=\r\n')
+  expect(report).toContain(
+    'Content-Type: text/plain; charset=utf-8\r\nContent-Language: fr\r\nContent-Transfer-Encoding: 8bit\r\n\r\n' +
+      'Ceci est le serveur de messagerie de example.com.\r\n',
+  )
+  expect(report).toContain("\r\n1 autre destinataire ne l'a pas reçu non plus.\r\n")
+  expect(report).toContain('\r\nAction: failed\r\nStatus: 5.1.1\r\n')
 })

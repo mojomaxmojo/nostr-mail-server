@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto'
-import { fieldValues, rfc5322Date, splitHeader } from './mime.js'
+import type { Language } from './language.js'
+import { encodeWords, fieldValues, rfc5322Date, splitHeader } from './mime.js'
 
 const MAX_RESPONSE_CHARS = 200
 const ENHANCED_STATUS = /\b[245]\.\d{1,3}\.\d{1,3}\b/
@@ -21,6 +22,39 @@ export interface Bounce {
   original?: Buffer
   // The report stays under this size, to go inline in the rumor.
   maxBytes: number
+  // Of the sender.
+  language: Language
+}
+
+interface ReportText {
+  subject: string
+  intro: (domain: string) => string[]
+  others: (count: number) => string
+}
+
+const REPORT_TEXT: Record<Language, ReportText> = {
+  en: {
+    subject: 'Undelivered Mail Returned to Sender',
+    intro: (domain) => [
+      `This is the mail system of ${domain}.`,
+      '',
+      'Your email could not be delivered to these recipients:',
+    ],
+    others: (count) =>
+      count === 1 ? '1 other recipient did not get it either.' : `${count} other recipients did not get it either.`,
+  },
+  fr: {
+    subject: 'E-mail non distribué',
+    intro: (domain) => [
+      `Ceci est le serveur de messagerie de ${domain}.`,
+      '',
+      "Votre e-mail n'a pas pu être distribué à ces destinataires :",
+    ],
+    others: (count) =>
+      count === 1
+        ? "1 autre destinataire ne l'a pas reçu non plus."
+        : `${count} autres destinataires ne l'ont pas reçu non plus.`,
+  },
 }
 
 // RFC 3464 and RFC 6522: tells the sender which recipients the email did not reach. The headers of the email
@@ -50,11 +84,12 @@ function compose(
   const failed = bounce.failed.slice(0, shown).map(({ address, response }) => ({ address, response: clean(response) }))
   const hidden = bounce.failed.length - shown
   const [originalId] = bounce.original ? fieldValues(bounce.original, 'message-id') : []
+  const text = REPORT_TEXT[bounce.language]
 
   const lines = [
     `From: Mail Delivery System <MAILER-DAEMON@${bounce.domain}>`,
     `To: <${bounce.mailFrom}>`,
-    'Subject: Undelivered Mail Returned to Sender',
+    `Subject: ${encodeWords(text.subject)}`,
     `Date: ${date}`,
     `Message-ID: ${messageId}`,
     ...(originalId ? [`In-Reply-To: ${originalId}`, `References: ${originalId}`] : []),
@@ -63,14 +98,14 @@ function compose(
     `Content-Type: multipart/report; report-type=delivery-status; boundary="${boundary}"`,
     '',
     `--${boundary}`,
-    'Content-Type: text/plain; charset=us-ascii',
+    'Content-Type: text/plain; charset=utf-8',
+    `Content-Language: ${bounce.language}`,
+    'Content-Transfer-Encoding: 8bit',
     '',
-    `This is the mail system of ${bounce.domain}.`,
-    '',
-    'Your email could not be delivered to these recipients:',
+    ...text.intro(bounce.domain),
     '',
     ...failed.map(({ address, response }) => `<${address}>: ${response}`),
-    ...(hidden ? ['', `${hidden} other recipients did not get it either.`] : []),
+    ...(hidden ? ['', text.others(hidden)] : []),
     '',
     `--${boundary}`,
     'Content-Type: message/delivery-status',

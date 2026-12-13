@@ -142,6 +142,37 @@ test('the keys the admins name are told about a request too, once each, without 
   await app.close()
 })
 
+test('each admin reads about a request in the language of their profile, and the new member too', async () => {
+  const { app, network, admin, otherAdmin, user, ask, emailsTo, pushed } = await setup()
+  const alice = await user()
+  const address = `${alice.pubkey}@example.com`
+  for (const key of [admin, alice]) network.inboxRelays.set(key.pubkey, [`wss://${key.pubkey}.example/`])
+  network.languages.set(admin.pubkey, ['fr-FR', 'en'])
+  network.languages.set(otherAdmin.pubkey, ['es', 'en'])
+  network.languages.set(alice.pubkey, ['fr'])
+
+  await ask(alice)
+  await vi.waitFor(() => expect([emailsTo(admin).length, emailsTo(otherAdmin).length]).toEqual([1, 1]))
+  await request(app, admin, 'PUT', `/members/${alice.pubkey}`)
+  await vi.waitFor(() => expect(emailsTo(alice)).toHaveLength(1))
+
+  const [toAdmin, toOtherAdmin, toAlice] = [admin, otherAdmin, alice].map((key) => emailsTo(key)[0].rumor.content)
+  const textOf = (content: string) => Buffer.from(content.split('\r\n\r\n')[1], 'base64').toString()
+  expect(toAdmin).toContain(`\r\nSubject: ${address} demande =?UTF-8?Q?=C3=A0?= devenir membre\r\n`)
+  expect(toAdmin).toContain('\r\nContent-Language: fr\r\n')
+  expect(textOf(toAdmin)).toMatch(/^Cette clé demande à devenir membre de ce serveur :\r\n/)
+  expect(textOf(toAdmin)).toContain(`\r\nPour lui écrire, répondez à cet e-mail : il part à ${address}.\r\n`)
+  expect(toOtherAdmin).toContain(`\r\nSubject: Membership request from ${address}\r\n`)
+  expect(toOtherAdmin).toContain('\r\nContent-Language: en\r\n')
+  expect(textOf(toAlice)).toMatch(/^Vous êtes maintenant membre de ce serveur\.\r\n/)
+  expect(pushed.map(({ recipientPubkey, email }) => [recipientPubkey, email.subject])).toEqual([
+    [admin.pubkey, `${address} demande à devenir membre`],
+    [alice.pubkey, 'Vous pouvez maintenant envoyer des e-mails'],
+  ])
+
+  await app.close()
+})
+
 test('the admins hear of a key that has no address left through the first domain', async () => {
   const { repo, app, admin, ask, emailsTo } = await setup()
   const alice = signer()

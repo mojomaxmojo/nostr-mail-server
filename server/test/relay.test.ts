@@ -4,7 +4,7 @@ import type { WebSocket } from 'ws'
 import { buildApp } from '../src/app.js'
 import type { DeliveryResult, MailTransport } from '../src/delivery.js'
 import { registerRelayRoutes } from '../src/handlers/relay.js'
-import { Outbox, RateLimited } from '../src/outbox.js'
+import { Outbox } from '../src/outbox.js'
 import {
   apiConfig,
   domainConfig,
@@ -151,25 +151,6 @@ test('a wrap that cannot be checked now is to be sent again later', async () => 
     wrap.id,
     false,
     'rate-limited: the email cannot be taken now, try again later',
-  ])
-  socket.terminate()
-  await app.close()
-})
-
-test('a wrap past the hourly quota of the IP address is to be sent again later', async () => {
-  const outbox = {
-    receive: async () => {
-      throw new RateLimited('One IP address sends mail to 3 recipients an hour at most, try again later')
-    },
-  }
-  const { app, domain, socket } = await setup(outbox)
-  const wrap = outboundWrap(signer(), domain.bridgePubkey)
-
-  expect(await exchange(socket, ['EVENT', wrap])).toEqual([
-    'OK',
-    wrap.id,
-    false,
-    'rate-limited: One IP address sends mail to 3 recipients an hour at most, try again later',
   ])
   socket.terminate()
   await app.close()

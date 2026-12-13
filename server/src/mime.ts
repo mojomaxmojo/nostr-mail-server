@@ -45,6 +45,11 @@ export function decodedField(message: Buffer, name: string): string {
   return libmime.decodeWords(Buffer.from(value, 'latin1').toString('utf8'))
 }
 
+// Header text in RFC 2047 encoded words where it is not ASCII, each within the 75 characters they may hold.
+export function encodeWords(text: string): string {
+  return libmime.encodeWords(text, 'Q', 52)
+}
+
 // The message without the fields of this name.
 export function removeFields(message: Buffer, name: string): Buffer {
   const prefix = new RegExp(`^${name}[ \\t]*:`, 'i')
