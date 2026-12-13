@@ -11,7 +11,7 @@ import DomainKey from './DomainKey'
 import Nip05Group from './Nip05Group'
 import RecordRow from './RecordRow'
 import { type TabLink, Tabs, useHash } from './Tabs'
-import { BackLink, Button, ErrorText, TONES } from './ui'
+import { BackLink, Button, Confirmation, ErrorText, TONES } from './ui'
 
 type Tab = 'addresses' | 'dns' | 'settings'
 
@@ -163,7 +163,7 @@ function SharedSwitch({ domain, api, onChange }: { domain: Domain; api: Api; onC
   return (
     <div>
       <h2 className="font-medium">{t.domainPage.shared.title}</h2>
-      <label className="mt-3 flex w-fit cursor-pointer items-start gap-2 text-sm has-disabled:cursor-default">
+      <label className="mt-3 flex w-fit cursor-pointer items-start gap-2 text-sm has-disabled:cursor-default pointer-coarse:py-1">
         <input
           type="checkbox"
           checked={domain.shared}
@@ -212,15 +212,14 @@ function SettingsPanel({ domain, api, onChange }: { domain: Domain; api: Api; on
         <p className="mt-1 max-w-xl text-muted text-sm">{t.domainPage.remove.effect(domain.domain)}</p>
         <div className="mt-4 flex flex-wrap items-center gap-4 text-sm">
           {confirming ? (
-            <>
-              <span>{t.domainPage.remove.confirm(domain.domain)}</span>
-              <Button variant="quiet" className="text-bad" onClick={remove} disabled={busy}>
-                {busy ? t.common.removing : t.common.remove}
-              </Button>
-              <Button variant="quiet" onClick={() => setConfirming(false)} disabled={busy}>
-                {t.common.cancel}
-              </Button>
-            </>
+            <Confirmation
+              question={t.domainPage.remove.confirm(domain.domain)}
+              action={t.common.remove}
+              acting={t.common.removing}
+              busy={busy}
+              onConfirm={remove}
+              onCancel={() => setConfirming(false)}
+            />
           ) : (
             <Button variant="secondary" onClick={() => setConfirming(true)}>
               {t.domainPage.remove.button}

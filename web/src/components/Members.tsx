@@ -5,7 +5,7 @@ import { describeError } from '../lib/errors'
 import { npubOf, shortNpub, timeAgo } from '../lib/format'
 import KeyForm from './KeyForm'
 import KeySearch, { useKeySearch } from './KeySearch'
-import { Button, CopyButton, ErrorText } from './ui'
+import { Button, Confirmation, CopyButton, ErrorText, Target } from './ui'
 
 interface Props {
   members: AdminMember[]
@@ -90,35 +90,26 @@ function MemberRow({ member, blocked, onBlock, onBlockBranch }: RowProps) {
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm empty:hidden">
         {confirming ? (
-          <>
-            <span>{t.members.confirmBranch(member.broughtIn)}</span>
-            <Button variant="quiet" className="text-bad" onClick={() => run(onBlockBranch)} disabled={busy}>
-              {busy ? t.addresses.blocking : t.members.blockBranch}
-            </Button>
-            <Button variant="quiet" onClick={() => setConfirming(false)} disabled={busy}>
-              {t.common.cancel}
-            </Button>
-          </>
+          <Confirmation
+            question={t.members.confirmBranch(member.broughtIn)}
+            action={t.members.blockBranch}
+            acting={t.addresses.blocking}
+            busy={busy}
+            onConfirm={() => run(onBlockBranch)}
+            onCancel={() => setConfirming(false)}
+          />
         ) : (
           <>
             {!blocked && (
-              <Button
-                variant="quiet"
-                onClick={() => run(onBlock)}
-                disabled={busy}
-                aria-label={t.members.blockLabel(npub)}
-              >
+              <Button variant="quiet" onClick={() => run(onBlock)} disabled={busy}>
                 {busy ? t.addresses.blocking : t.addresses.block}
+                <Target>{npub}</Target>
               </Button>
             )}
             {member.broughtIn > 0 && (
-              <Button
-                variant="quiet"
-                onClick={() => setConfirming(true)}
-                disabled={busy}
-                aria-label={t.members.blockBranchLabel(npub)}
-              >
+              <Button variant="quiet" onClick={() => setConfirming(true)} disabled={busy}>
                 {t.members.blockBranch}
+                <Target>{npub}</Target>
               </Button>
             )}
           </>

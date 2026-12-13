@@ -6,7 +6,7 @@ import { listAccounts } from '../lib/signer'
 import { ErrorText } from './ui'
 
 const ITEM =
-  'flex w-full cursor-pointer flex-col items-start rounded px-2 py-1.5 text-left hover:bg-rule/60 disabled:cursor-default disabled:opacity-50'
+  'flex w-full cursor-pointer flex-col items-start rounded px-2 py-1.5 text-left hover:bg-rule/60 disabled:cursor-default disabled:opacity-50 pointer-coarse:py-3'
 
 interface Props {
   pubkey: string
@@ -28,7 +28,7 @@ export default function AccountMenu({ pubkey, onSwitch, onAdd, onSignOut }: Prop
 
   useEffect(() => {
     if (!open) return
-    function closeOnClickOutside(event: PointerEvent) {
+    function closeOutside(event: Event) {
       if (!root.current?.contains(event.target as Node)) setOpen(false)
     }
     function closeOnEscape(event: KeyboardEvent) {
@@ -36,10 +36,12 @@ export default function AccountMenu({ pubkey, onSwitch, onAdd, onSignOut }: Prop
       setOpen(false)
       toggle.current?.focus()
     }
-    document.addEventListener('pointerdown', closeOnClickOutside)
+    document.addEventListener('pointerdown', closeOutside)
+    document.addEventListener('focusin', closeOutside)
     document.addEventListener('keydown', closeOnEscape)
     return () => {
-      document.removeEventListener('pointerdown', closeOnClickOutside)
+      document.removeEventListener('pointerdown', closeOutside)
+      document.removeEventListener('focusin', closeOutside)
       document.removeEventListener('keydown', closeOnEscape)
     }
   }, [open])
@@ -73,9 +75,9 @@ export default function AccountMenu({ pubkey, onSwitch, onAdd, onSignOut }: Prop
           setError(null)
           setOpen(!open)
         }}
-        className="flex cursor-pointer items-center gap-1.5 text-muted hover:text-ink"
+        className="flex cursor-pointer items-center gap-1.5 text-muted hover:text-ink pointer-coarse:py-3"
       >
-        <span className="sm:hidden">{t.account.menu}</span>
+        <span className="sm:sr-only">{t.account.menu}</span>
         <span className="hidden font-mono sm:inline">{shortNpub(npubOf(pubkey))}</span>
         <span aria-hidden="true">▾</span>
       </button>

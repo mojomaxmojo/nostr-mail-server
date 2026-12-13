@@ -1,5 +1,5 @@
 import { QRCodeSVG } from 'qrcode.react'
-import { type ReactNode, type SubmitEvent, useEffect, useRef, useState } from 'react'
+import { type ReactNode, type SubmitEvent, useEffect, useId, useRef, useState } from 'react'
 import { useMessages } from '../i18n'
 import { describeError } from '../lib/errors'
 import {
@@ -12,7 +12,7 @@ import {
   signInWithExtension,
   signInWithKey,
 } from '../lib/signer'
-import { Button, CopyButton, ErrorText } from './ui'
+import { Button, CopyButton, ErrorText, FIELD } from './ui'
 
 interface Props {
   title: string
@@ -21,8 +21,7 @@ interface Props {
   onCancel?: () => void
 }
 
-const INPUT =
-  'min-w-0 flex-1 rounded-md border border-rule bg-surface px-3 py-2 font-mono text-sm placeholder:text-muted/70'
+const INPUT = `${FIELD} min-w-0 flex-1 font-mono`
 
 export default function SignIn({ title, children, onSignIn, onCancel }: Props) {
   const t = useMessages()
@@ -33,6 +32,7 @@ export default function SignIn({ title, children, onSignIn, onCancel }: Props) {
   const [connectUri, setConnectUri] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const connectAbort = useRef<AbortController | null>(null)
+  const errorId = useId()
   const extension = hasExtension()
   const secretKey = isSecretKey(credential)
   const encrypted = isEncryptedKey(credential)
@@ -102,8 +102,11 @@ export default function SignIn({ title, children, onSignIn, onCancel }: Props) {
 
         <div className="space-y-2">
           <h2 className="font-medium">{t.signIn.signerApp}</h2>
-          {connectUri ? (
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+          <Button variant="secondary" onClick={connectUri ? hideQrCode : showQrCode}>
+            {connectUri ? t.signIn.hideQr : t.signIn.showQr}
+          </Button>
+          {connectUri && (
+            <div className="flex flex-col gap-4 pt-2 sm:flex-row sm:items-center">
               <QRCodeSVG
                 value={connectUri}
                 size={224}
@@ -115,20 +118,13 @@ export default function SignIn({ title, children, onSignIn, onCancel }: Props) {
               <div className="space-y-3 text-sm">
                 <p className="max-w-xs text-muted">{t.signIn.scan}</p>
                 <p className="flex items-center gap-3">
-                  <a href={connectUri} className="text-accent underline">
+                  <a href={connectUri} className="text-accent underline pointer-coarse:py-3">
                     {t.signIn.openInApp}
                   </a>
                   <CopyButton text={connectUri} label={t.signIn.connectionLink} />
                 </p>
-                <Button variant="quiet" onClick={hideQrCode}>
-                  {t.signIn.hideQr}
-                </Button>
               </div>
             </div>
-          ) : (
-            <Button variant="secondary" onClick={showQrCode}>
-              {t.signIn.showQr}
-            </Button>
           )}
         </div>
 
@@ -145,6 +141,7 @@ export default function SignIn({ title, children, onSignIn, onCancel }: Props) {
               autoComplete="off"
               spellCheck={false}
               placeholder={t.signIn.credentialPlaceholder}
+              aria-describedby={error ? errorId : undefined}
               value={credential}
               onChange={(event) => setCredential(event.target.value)}
               className={INPUT}
@@ -152,18 +149,23 @@ export default function SignIn({ title, children, onSignIn, onCancel }: Props) {
             {!encrypted && submitButton}
           </div>
           {encrypted && (
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <input
-                type="password"
-                aria-label={t.signIn.passwordLabel}
-                autoComplete="off"
-                placeholder={t.signIn.password}
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                className={INPUT}
-              />
-              {submitButton}
-            </div>
+            <>
+              <label htmlFor="password" className="block font-medium">
+                {t.signIn.passwordLabel}
+              </label>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <input
+                  id="password"
+                  type="password"
+                  autoComplete="off"
+                  aria-describedby={error ? errorId : undefined}
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  className={INPUT}
+                />
+                {submitButton}
+              </div>
+            </>
           )}
           {secretKey && <p className="text-muted text-sm">{t.signIn.keyStays}</p>}
           {authUrl && (
@@ -176,7 +178,7 @@ export default function SignIn({ title, children, onSignIn, onCancel }: Props) {
           )}
         </form>
 
-        <ErrorText>{error}</ErrorText>
+        <ErrorText id={errorId}>{error}</ErrorText>
 
         {onCancel && (
           <Button variant="quiet" onClick={onCancel}>

@@ -1,6 +1,7 @@
-import { type ComponentType, useEffect, useState, useSyncExternalStore } from 'react'
+import { type ComponentType, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { type Locale, LocaleContext, localize, MESSAGES } from '../i18n'
 import { isKnownAdmin, subscribeToAdmins } from '../lib/admins'
+import { keepFocus } from '../lib/focus'
 import { listAccounts, restoreSession, type Signer, signOut, switchAccount } from '../lib/signer'
 import AccountMenu from './AccountMenu'
 import Admin from './Admin'
@@ -31,10 +32,13 @@ export default function App({ view, locale }: { view: keyof typeof VIEWS; locale
   const [signer, setSigner] = useState<Signer | null>(null)
   const [restoring, setRestoring] = useState(true)
   const [adding, setAdding] = useState(false)
+  const main = useRef<HTMLElement>(null)
   const hash = useHash()
   const linksAdmin = useSyncExternalStore(subscribeToAdmins, hasAdminAccount)
   const { area, Page, prefer } = VIEWS[view]
   const t = MESSAGES[locale]
+
+  useEffect(keepFocus, [])
 
   useEffect(() => {
     restoreSession(prefer)
@@ -42,23 +46,32 @@ export default function App({ view, locale }: { view: keyof typeof VIEWS; locale
       .finally(() => setRestoring(false))
   }, [prefer])
 
+  // The view changes under the focus, which goes to the top of the new one.
+  function show(change: () => void) {
+    change()
+    main.current?.focus()
+  }
+
   // Only the account in use keeps its bunker connected.
   async function activate(next: Signer) {
     await signer?.close()
-    setSigner(next)
-    setAdding(false)
+    show(() => {
+      setSigner(next)
+      setAdding(false)
+    })
   }
 
   async function leave() {
     if (signer) await signOut(signer)
-    setSigner(await restoreSession(prefer))
+    const next = await restoreSession(prefer)
+    show(() => setSigner(next))
   }
 
   return (
     <LocaleContext value={locale}>
       <div className="mx-auto max-w-4xl px-4 pb-24 sm:px-8">
         <header className="flex flex-wrap items-center gap-x-8 gap-y-3 py-6">
-          <a href={localize('/', locale)} className="font-semibold text-lg tracking-tight">
+          <a href={localize('/', locale)} className="font-semibold text-lg tracking-tight pointer-coarse:py-2">
             Nostr Mail <span className="font-normal text-muted">{t.app.subtitle[area]}</span>
           </a>
           {signer && (
@@ -78,7 +91,7 @@ export default function App({ view, locale }: { view: keyof typeof VIEWS; locale
               <AccountMenu
                 pubkey={signer.pubkey}
                 onSwitch={async (pubkey) => activate(await switchAccount(pubkey))}
-                onAdd={() => setAdding(true)}
+                onAdd={() => show(() => setAdding(true))}
                 onSignOut={leave}
               />
             )}
@@ -88,9 +101,9 @@ export default function App({ view, locale }: { view: keyof typeof VIEWS; locale
             />
           </div>
         </header>
-        <main>
+        <main ref={main} tabIndex={-1} className="focus-visible:outline-hidden">
           {restoring ? null : adding ? (
-            <SignIn title={t.app.addAccount} onSignIn={activate} onCancel={() => setAdding(false)}>
+            <SignIn title={t.app.addAccount} onSignIn={activate} onCancel={() => show(() => setAdding(false))}>
               {t.app.addAccountIntro}
             </SignIn>
           ) : signer ? (
@@ -111,7 +124,7 @@ function NavLink({ href, current, children }: { href: string; current: boolean; 
     <a
       href={href}
       aria-current={current ? 'page' : undefined}
-      className={`font-medium ${current ? 'text-ink' : 'text-muted hover:text-ink'}`}
+      className={`font-medium pointer-coarse:py-3 ${current ? 'text-ink' : 'text-muted hover:text-ink'}`}
     >
       {children}
     </a>

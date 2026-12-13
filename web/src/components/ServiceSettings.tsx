@@ -1,9 +1,9 @@
-import { type ReactNode, type SubmitEvent, useState } from 'react'
+import { type ReactNode, type SubmitEvent, useId, useState } from 'react'
 import { useMessages } from '../i18n'
 import type { ServerSettings, SettingsChanges } from '../lib/api'
 import { describeError } from '../lib/errors'
 import { npubOf } from '../lib/format'
-import { Button, ErrorText } from './ui'
+import { Button, ErrorText, FIELD, fieldError } from './ui'
 
 const MEGABYTE = 1024 * 1024
 
@@ -114,22 +114,27 @@ function SizeSetting({
       changed={megabytes.trim() !== current && megabytes.trim() !== ''}
       onSave={() => onSave(Math.round(Number(megabytes) * MEGABYTE))}
     >
-      <label htmlFor={id} className="sr-only">
-        {t.label}
-      </label>
-      <div className="mt-3 flex items-baseline gap-2">
-        <input
-          id={id}
-          type="number"
-          min={1}
-          max={maxMegabytes}
-          step="any"
-          value={megabytes}
-          onChange={(event) => setMegabytes(event.target.value)}
-          className="w-28 rounded-md border border-rule bg-surface px-3 py-2 text-sm"
-        />
-        <span className="text-muted text-sm">{t.unit}</span>
-      </div>
+      {(field) => (
+        <>
+          <label htmlFor={id} className="sr-only">
+            {t.label}
+          </label>
+          <div className="mt-3 flex items-baseline gap-2">
+            <input
+              id={id}
+              type="number"
+              min={1}
+              max={maxMegabytes}
+              step="any"
+              {...field}
+              value={megabytes}
+              onChange={(event) => setMegabytes(event.target.value)}
+              className={`${FIELD} w-28`}
+            />
+            <span className="text-muted text-sm">{t.unit}</span>
+          </div>
+        </>
+      )}
     </SettingForm>
   )
 }
@@ -163,20 +168,25 @@ function ListSetting({
       changed={entered.join('\n') !== values.join('\n')}
       onSave={() => onSave(entered)}
     >
-      <label htmlFor={id} className="sr-only">
-        {t.onePerLine(title)}
-      </label>
-      <textarea
-        id={id}
-        rows={Math.max(values.length, entered.length, 2) + 1}
-        autoCapitalize="none"
-        autoComplete="off"
-        spellCheck={false}
-        placeholder={placeholder}
-        value={text}
-        onChange={(event) => setText(event.target.value)}
-        className="mt-3 block w-full rounded-md border border-rule bg-surface px-3 py-2 font-mono text-sm"
-      />
+      {(field) => (
+        <>
+          <label htmlFor={id} className="sr-only">
+            {t.onePerLine(title)}
+          </label>
+          <textarea
+            id={id}
+            rows={Math.max(values.length, entered.length, 2) + 1}
+            autoCapitalize="none"
+            autoComplete="off"
+            spellCheck={false}
+            placeholder={placeholder}
+            {...field}
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+            className={`${FIELD} mt-3 block w-full font-mono`}
+          />
+        </>
+      )}
     </SettingForm>
   )
 }
@@ -192,11 +202,12 @@ function SettingForm({
   note: string
   changed: boolean
   onSave: () => Promise<void>
-  children: ReactNode
+  children: (field: ReturnType<typeof fieldError>) => ReactNode
 }) {
   const t = useMessages()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const errorId = useId()
 
   async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -215,12 +226,12 @@ function SettingForm({
     <form onSubmit={submit}>
       <h2 className="font-medium">{title}</h2>
       <p className="mt-1 text-muted text-sm">{note}</p>
-      {children}
+      {children(fieldError(error, errorId))}
       <div className="mt-3 flex flex-wrap items-center gap-4">
         <Button type="submit" variant="secondary" disabled={!changed || busy}>
           {busy ? t.common.saving : t.common.save}
         </Button>
-        <ErrorText>{error}</ErrorText>
+        <ErrorText id={errorId}>{error}</ErrorText>
       </div>
     </form>
   )

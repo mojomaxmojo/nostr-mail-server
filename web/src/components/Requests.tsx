@@ -3,7 +3,7 @@ import { useLocale, useMessages } from '../i18n'
 import type { MembershipRequest, RequestList } from '../lib/api'
 import { describeError } from '../lib/errors'
 import { npubOf, timeAgo } from '../lib/format'
-import { Button, CopyButton, ErrorText } from './ui'
+import { Button, CopyButton, ErrorText, Target } from './ui'
 
 interface Props {
   // Null until it is loaded.
@@ -85,21 +85,13 @@ function RequestRow({ request, onAccept, onRefuse }: RowProps) {
         </span>
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-        <Button
-          variant="quiet"
-          onClick={() => answer(onAccept)}
-          disabled={busy}
-          aria-label={t.requests.acceptLabel(npub)}
-        >
+        <Button variant="quiet" onClick={() => answer(onAccept)} disabled={busy}>
           {t.requests.accept}
+          <Target>{npub}</Target>
         </Button>
-        <Button
-          variant="quiet"
-          onClick={() => answer(onRefuse)}
-          disabled={busy}
-          aria-label={t.requests.refuseLabel(npub)}
-        >
+        <Button variant="quiet" onClick={() => answer(onRefuse)} disabled={busy}>
           {t.requests.refuse}
+          <Target>{npub}</Target>
         </Button>
         <ErrorText>{error}</ErrorText>
       </div>

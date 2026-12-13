@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useMessages } from '../i18n'
 import { findKeys } from '../lib/format'
+import { FIELD } from './ui'
 
 const SHOWN_KEYS = 50
 
@@ -41,7 +42,7 @@ export default function KeySearch({ id, query, onChange }: Props) {
         placeholder="npub1..."
         value={query}
         onChange={(event) => onChange(event.target.value)}
-        className="mt-1 w-full rounded-md border border-rule bg-surface px-3 py-2 font-mono text-sm"
+        className={`${FIELD} mt-1 w-full font-mono`}
       />
     </div>
   )

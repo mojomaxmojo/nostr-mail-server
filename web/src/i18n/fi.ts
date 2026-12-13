@@ -5,6 +5,7 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
 
 const fi: Messages = {
   language: 'Suomi',
+  languageMenu: (language: string) => `Kieli: ${language}`,
   exampleDomain: 'verkkotunnuksesi.fi',
 
   pages: {
@@ -129,7 +130,6 @@ const fi: Messages = {
     credential: 'Tai käytä bunkeria tai salaista avaintasi',
     credentialPlaceholder: 'bunker://..., name@domain, nsec1... tai ncryptsec1...',
     passwordLabel: 'ncryptsecin salasana',
-    password: 'Salasana',
     keyStays: 'Avain pysyy tässä selaimessa, eikä sitä lähetetä minnekään. Kirjaudu ulos poistaaksesi sen.',
     approve: 'Bunkerisi pyytää sinua hyväksymään tämän sivuston.',
     openApproval: 'Avaa hyväksyntäsivu',
@@ -264,31 +264,22 @@ const fi: Messages = {
     allowing: 'Sallitaan',
     allowAll: 'Salli kaikki',
     allowAgain: 'Salli uudelleen',
-    allowAgainLabel: (address: string) => `Salli ${address} uudelleen`,
     private: 'Yksityinen',
     disabled: 'Pois käytöstä',
     makePublic: 'Tee julkiseksi',
     makePrivate: 'Tee yksityiseksi',
-    privacyLabel: (address: string, isPrivate: boolean) =>
-      `Tee osoitteesta ${address} ${isPrivate ? 'julkinen' : 'yksityinen'}`,
     enable: 'Ota käyttöön',
     disable: 'Poista käytöstä',
-    stateLabel: (address: string, enabled: boolean) =>
-      enabled ? `Poista ${address} käytöstä` : `Ota ${address} käyttöön`,
-    removeLabel: (address: string) => `Poista ${address}`,
     keys: 'Avaimet',
-    keysLabel: (address: string) => `Muuta osoitteen ${address} avaimia`,
     keysNote:
       'Jokainen avain saa osoitteeseen lähetetyn postin ja voi lähettää siitä. Kun avaimia on useampi, osoite on yksityinen: NIP-05 näyttää vain yhden avaimen, joten Nostr-sovellusten postin on kuljettava tämän palvelimen kautta, jotta se tavoittaa ne kaikki.',
     newKey: 'Uusi avain',
     addKey: 'Lisää avain',
     removeKey: 'Poista',
     removingKey: 'Poistetaan',
-    removeKeyLabel: (npub: string, address: string) => `Poista ${npub} osoitteesta ${address}`,
     counts: (received: number, blocked: number, sent: number) =>
       `${count(received, 'vastaanotettu', 'vastaanotettua')}, ${count(blocked, 'estetty', 'estettyä')}, ${count(sent, 'lähetetty', 'lähetettyä')}`,
     senders: (n: number) => (n ? `Estetyt lähettäjät (${n})` : 'Estä lähettäjiä'),
-    sendersLabel: (address: string) => `Muuta osoitteen ${address} estämiä lähettäjiä`,
     sendersNote:
       'Näiden lähettäjien posti otetaan vastaan ja hävitetään heille kertomatta, kuten käytöstä poistettu osoite tekee. Verkkotunnus estää myös aliverkkotunnuksensa. Jokainen viesti tarkistetaan sen From-kentän ja kirjekuoren lähettäjän perusteella.',
     newSender: 'Estettävä lähettäjä',
@@ -297,7 +288,6 @@ const fi: Messages = {
     blocking: 'Estetään',
     unblock: 'Poista esto',
     unblocking: 'Poistetaan estoa',
-    unblockLabel: (sender: string, address: string) => `Poista lähettäjän ${sender} esto osoitteessa ${address}`,
     newAddress: 'Uusi osoite',
     namePlaceholder: 'nimi',
     nameLength: (n: number) => `Vähintään ${count(n, 'merkki', 'merkkiä')}.`,
@@ -405,9 +395,7 @@ const fi: Messages = {
     tried: (address: string) => `Yritti lähettää sähköpostia osoitteesta ${address} eikä kirjoittanut viestiä.`,
     triedWhen: (when: string) => `Yritti ${when}`,
     accept: 'Hyväksy',
-    acceptLabel: (npub: string) => `Hyväksy ${npub}`,
     refuse: 'Hylkää',
-    refuseLabel: (npub: string) => `Hylkää ${npub}`,
     more: (n: number) =>
       `${count(n, 'muu, vähemmän seurattu pyyntö', 'muuta, vähemmän seurattua pyyntöä')}. Vastaa näihin ja lataa sivu uudelleen nähdäksesi ne.`,
   },
@@ -418,9 +406,7 @@ const fi: Messages = {
     invitedBy: (npub: string, when: string) => `${npub} kutsui ${when}`,
     broughtIn: (n: number) => `Toi mukaan ${count(n, 'jäsenen', 'jäsentä')}`,
     blocked: 'Estetty',
-    blockLabel: (npub: string) => `Estä ${npub}`,
     blockBranch: 'Estä haara',
-    blockBranchLabel: (npub: string) => `Estä ${npub} ja kaikki sen mukaan tuomat`,
     confirmBranch: (n: number) =>
       n === 1
         ? 'Estetäänkö tämä avain ja jäsen, jonka se toi mukaan?'
@@ -440,7 +426,6 @@ const fi: Messages = {
     note: 'Estetty avain ei lähetä postia eikä luo osoitteita. Sen osoitteet vastaanottavat silti postia.',
     empty: 'Yhtään avainta ei ole estetty.',
     blocked: (when: string) => `Estetty ${when}`,
-    unblockLabel: (npub: string) => `Poista avaimen ${npub} esto`,
     newKey: 'Estettävä avain',
     submit: 'Estä avain',
   },

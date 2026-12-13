@@ -5,6 +5,7 @@ const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1
 
 const de: Messages = {
   language: 'Deutsch',
+  languageMenu: (language: string) => `Sprache: ${language}`,
   exampleDomain: 'deinedomain.de',
 
   pages: {
@@ -131,7 +132,6 @@ const de: Messages = {
     credential: 'Oder nutze einen Bunker oder deinen geheimen Schlüssel',
     credentialPlaceholder: 'bunker://..., name@domain, nsec1... oder ncryptsec1...',
     passwordLabel: 'Passwort des ncryptsec',
-    password: 'Passwort',
     keyStays: 'Der Schlüssel bleibt in diesem Browser und wird nie gesendet. Melde dich ab, um ihn zu entfernen.',
     approve: 'Dein Bunker bittet dich, diese Website zu bestätigen.',
     openApproval: 'Bestätigungsseite öffnen',
@@ -268,29 +268,22 @@ const de: Messages = {
     allowing: 'Wird zugelassen',
     allowAll: 'Alle zulassen',
     allowAgain: 'Wieder zulassen',
-    allowAgainLabel: (address: string) => `${address} wieder zulassen`,
     private: 'Privat',
     disabled: 'Deaktiviert',
     makePublic: 'Öffentlich machen',
     makePrivate: 'Privat machen',
-    privacyLabel: (address: string, isPrivate: boolean) => `${address} ${isPrivate ? 'öffentlich' : 'privat'} machen`,
     enable: 'Aktivieren',
     disable: 'Deaktivieren',
-    stateLabel: (address: string, enabled: boolean) => `${address} ${enabled ? 'deaktivieren' : 'aktivieren'}`,
-    removeLabel: (address: string) => `${address} entfernen`,
     keys: 'Schlüssel',
-    keysLabel: (address: string) => `Schlüssel von ${address} ändern`,
     keysNote:
       'Jeder Schlüssel bekommt die E-Mails an die Adresse und kann von ihr senden. Mit mehr als einem ist die Adresse privat: NIP-05 zeigt nur einen Schlüssel, daher müssen E-Mails aus Nostr-Apps über diesen Server laufen, um alle zu erreichen.',
     newKey: 'Neuer Schlüssel',
     addKey: 'Schlüssel hinzufügen',
     removeKey: 'Entfernen',
     removingKey: 'Wird entfernt',
-    removeKeyLabel: (npub: string, address: string) => `${npub} aus ${address} entfernen`,
     counts: (received: number, blocked: number, sent: number) =>
       `${received} empfangen, ${blocked} blockiert, ${sent} gesendet`,
     senders: (n: number) => (n ? `Blockierte Absender (${n})` : 'Absender blockieren'),
-    sendersLabel: (address: string) => `Absender ändern, die ${address} blockiert`,
     sendersNote:
       'E-Mails dieser Absender werden angenommen und verworfen, ohne dass sie es erfahren, wie bei einer deaktivierten Adresse. Eine Domain blockiert auch ihre Subdomains. Jede Nachricht wird mit ihrem From-Feld und ihrem Envelope-Absender abgeglichen.',
     newSender: 'Absender zum Blockieren',
@@ -299,7 +292,6 @@ const de: Messages = {
     blocking: 'Wird blockiert',
     unblock: 'Entsperren',
     unblocking: 'Wird entsperrt',
-    unblockLabel: (sender: string, address: string) => `${sender} für ${address} entsperren`,
     newAddress: 'Neue Adresse',
     namePlaceholder: 'name',
     nameLength: (n: number) => `Mindestens ${count(n, 'Zeichen', 'Zeichen')}.`,
@@ -407,9 +399,7 @@ const de: Messages = {
     tried: (address: string) => `Hat versucht, eine E-Mail von ${address} zu senden, und keine Nachricht geschrieben.`,
     triedWhen: (when: string) => `${capitalize(when)} versucht`,
     accept: 'Annehmen',
-    acceptLabel: (npub: string) => `${npub} annehmen`,
     refuse: 'Ablehnen',
-    refuseLabel: (npub: string) => `${npub} ablehnen`,
     more: (n: number) =>
       `Noch ${count(n, 'Antrag', 'Anträge')} mit weniger Followern. Beantworte diese und lade die Seite neu, um ${n === 1 ? 'ihn' : 'sie'} zu sehen.`,
   },
@@ -420,9 +410,7 @@ const de: Messages = {
     invitedBy: (npub: string, when: string) => `${capitalize(when)} von ${npub} eingeladen`,
     broughtIn: (n: number) => `Hat ${count(n, 'Mitglied', 'Mitglieder')} dazugeholt`,
     blocked: 'Blockiert',
-    blockLabel: (npub: string) => `${npub} blockieren`,
     blockBranch: 'Zweig blockieren',
-    blockBranchLabel: (npub: string) => `${npub} und alle blockieren, die dieser Schlüssel dazugeholt hat`,
     confirmBranch: (n: number) =>
       n === 1
         ? 'Diesen Schlüssel und das Mitglied blockieren, das er dazugeholt hat?'
@@ -442,7 +430,6 @@ const de: Messages = {
     note: 'Ein blockierter Schlüssel sendet keine E-Mails und erstellt keine Adressen. Seine Adressen empfangen weiterhin.',
     empty: 'Kein Schlüssel ist blockiert.',
     blocked: (when: string) => `${capitalize(when)} blockiert`,
-    unblockLabel: (npub: string) => `${npub} entsperren`,
     newKey: 'Schlüssel zum Blockieren',
     submit: 'Schlüssel blockieren',
   },

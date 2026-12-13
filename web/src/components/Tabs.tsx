@@ -6,6 +6,8 @@ export interface TabLink<Id extends string> {
   label: string
   count?: number
   tone?: Tone
+  // Read in place of the count, when its color says what it counts.
+  countLabel?: string
 }
 
 // Each tab links to its URL fragment, so a reload or the back button keeps it.
@@ -17,10 +19,24 @@ export function Tabs<Id extends string>({ label, tabs, current }: { label: strin
           key={tab.id}
           href={`#${tab.id}`}
           aria-current={tab.id === current ? 'page' : undefined}
-          className={`shrink-0 whitespace-nowrap border-b-2 pb-2 font-medium text-sm focus-visible:-outline-offset-2 ${tab.id === current ? 'border-accent text-ink' : 'border-transparent text-muted hover:text-ink'}`}
+          className={`shrink-0 whitespace-nowrap border-b-2 pb-2 font-medium text-sm focus-visible:-outline-offset-2 pointer-coarse:pt-3 pointer-coarse:pb-3 ${tab.id === current ? 'border-accent text-ink' : 'border-transparent text-muted hover:text-ink'}`}
         >
           {tab.label}
-          {tab.count ? <span className={`ml-1.5 font-normal ${TONES[tab.tone ?? 'none']}`}>{tab.count}</span> : null}
+          {tab.count ? (
+            <>
+              {' '}
+              <span className={`ml-0.5 font-normal ${TONES[tab.tone ?? 'none']}`}>
+                {tab.countLabel ? (
+                  <>
+                    <span aria-hidden="true">{tab.count}</span>
+                    <span className="sr-only">{tab.countLabel}</span>
+                  </>
+                ) : (
+                  tab.count
+                )}
+              </span>
+            </>
+          ) : null}
         </a>
       ))}
     </nav>

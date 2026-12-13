@@ -5,6 +5,7 @@ const count = (n: number, one: string, many: string) => `${n} ${n < 2 ? one : ma
 
 const ptBR: Messages = {
   language: 'Português (Brasil)',
+  languageMenu: (language: string) => `Idioma: ${language}`,
   exampleDomain: 'seudominio.com',
 
   pages: {
@@ -130,7 +131,6 @@ const ptBR: Messages = {
     credential: 'Ou use um bunker ou sua chave secreta',
     credentialPlaceholder: 'bunker://..., name@domain, nsec1... ou ncryptsec1...',
     passwordLabel: 'Senha do ncryptsec',
-    password: 'Senha',
     keyStays: 'A chave fica neste navegador e nunca é enviada. Saia para removê-la.',
     approve: 'Seu bunker pede que você aprove este site.',
     openApproval: 'Abrir a página de aprovação',
@@ -267,29 +267,22 @@ const ptBR: Messages = {
     allowing: 'Liberando',
     allowAll: 'Liberar todos',
     allowAgain: 'Liberar de novo',
-    allowAgainLabel: (address: string) => `Liberar ${address} de novo`,
     private: 'Privado',
     disabled: 'Desativado',
     makePublic: 'Tornar público',
     makePrivate: 'Tornar privado',
-    privacyLabel: (address: string, isPrivate: boolean) => `Tornar ${address} ${isPrivate ? 'público' : 'privado'}`,
     enable: 'Ativar',
     disable: 'Desativar',
-    stateLabel: (address: string, enabled: boolean) => `${enabled ? 'Desativar' : 'Ativar'} ${address}`,
-    removeLabel: (address: string) => `Remover ${address}`,
     keys: 'Chaves',
-    keysLabel: (address: string) => `Alterar as chaves de ${address}`,
     keysNote:
       'Cada chave recebe os e-mails enviados ao endereço e pode enviar a partir dele. Com mais de uma, o endereço é privado: o NIP-05 mostra uma única chave, então os e-mails vindos de apps Nostr precisam passar por este servidor para chegar a todas.',
     newKey: 'Nova chave',
     addKey: 'Adicionar chave',
     removeKey: 'Remover',
     removingKey: 'Removendo',
-    removeKeyLabel: (npub: string, address: string) => `Remover ${npub} de ${address}`,
     counts: (received: number, blocked: number, sent: number) =>
       `${count(received, 'recebido', 'recebidos')}, ${count(blocked, 'bloqueado', 'bloqueados')}, ${count(sent, 'enviado', 'enviados')}`,
     senders: (n: number) => (n ? `Remetentes bloqueados (${n})` : 'Bloquear remetentes'),
-    sendersLabel: (address: string) => `Alterar os remetentes que ${address} bloqueia`,
     sendersNote:
       'Os e-mails desses remetentes são aceitos e descartados sem que eles sejam avisados, como faz um endereço desativado. Um domínio bloqueia também os subdomínios dele. Cada mensagem é comparada com o campo From e com o remetente do envelope.',
     newSender: 'Remetente para bloquear',
@@ -298,7 +291,6 @@ const ptBR: Messages = {
     blocking: 'Bloqueando',
     unblock: 'Desbloquear',
     unblocking: 'Desbloqueando',
-    unblockLabel: (sender: string, address: string) => `Desbloquear ${sender} em ${address}`,
     newAddress: 'Novo endereço',
     namePlaceholder: 'nome',
     nameLength: (n: number) => `No mínimo ${count(n, 'caractere', 'caracteres')}.`,
@@ -406,9 +398,7 @@ const ptBR: Messages = {
     tried: (address: string) => `Tentou enviar um e-mail a partir de ${address} e não escreveu nenhuma mensagem.`,
     triedWhen: (when: string) => `Tentou enviar ${when}`,
     accept: 'Aceitar',
-    acceptLabel: (npub: string) => `Aceitar ${npub}`,
     refuse: 'Recusar',
-    refuseLabel: (npub: string) => `Recusar ${npub}`,
     more: (n: number) =>
       `Mais ${count(n, 'solicitação', 'solicitações')} de chaves menos seguidas. Responda a estas e recarregue a página para vê-las.`,
   },
@@ -419,9 +409,7 @@ const ptBR: Messages = {
     invitedBy: (npub: string, when: string) => `Convidado por ${npub} ${when}`,
     broughtIn: (n: number) => `Trouxe ${count(n, 'membro', 'membros')}`,
     blocked: 'Bloqueado',
-    blockLabel: (npub: string) => `Bloquear ${npub}`,
     blockBranch: 'Bloquear o ramo',
-    blockBranchLabel: (npub: string) => `Bloquear ${npub} e todos que essa chave trouxe`,
     confirmBranch: (n: number) =>
       n < 2
         ? 'Bloquear esta chave e o membro que ela trouxe?'
@@ -441,7 +429,6 @@ const ptBR: Messages = {
     note: 'Uma chave bloqueada não envia e-mails nem cria endereços. Os endereços que ela tem continuam recebendo.',
     empty: 'Nenhuma chave bloqueada.',
     blocked: (when: string) => `Bloqueada ${when}`,
-    unblockLabel: (npub: string) => `Desbloquear ${npub}`,
     newKey: 'Chave para bloquear',
     submit: 'Bloquear chave',
   },

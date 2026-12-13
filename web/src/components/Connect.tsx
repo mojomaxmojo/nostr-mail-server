@@ -1,11 +1,11 @@
-import { type SubmitEvent, useMemo, useState } from 'react'
+import { type SubmitEvent, useId, useMemo, useState } from 'react'
 import { localize, useLocale, useMessages } from '../i18n'
 import { createApi } from '../lib/api'
 import { domainHref } from '../lib/domain'
 import { describeError } from '../lib/errors'
 import { npubOf, shortNpub } from '../lib/format'
 import type { Signer } from '../lib/signer'
-import { BackLink, Button, ErrorText } from './ui'
+import { BackLink, Button, ErrorText, fieldError } from './ui'
 
 // The address the domain will receive, written as the user types the domain.
 export default function Connect({ signer }: { signer: Signer }) {
@@ -16,6 +16,7 @@ export default function Connect({ signer }: { signer: Signer }) {
   const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const errorId = useId()
 
   async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -41,9 +42,7 @@ export default function Connect({ signer }: { signer: Signer }) {
         <p className="mt-2 max-w-xl text-muted">{t.connect.intro}</p>
 
         <div className="mt-8 flex flex-wrap items-baseline font-semibold text-[clamp(1.6rem,5vw,3rem)] leading-tight tracking-tight">
-          <span className="text-muted" title={npub}>
-            {shortNpub(npub)}
-          </span>
+          <span className="text-muted">{shortNpub(npub)}</span>
           <span className="text-accent">@</span>
           <label htmlFor="domain" className="sr-only">
             {t.common.domain}
@@ -56,9 +55,10 @@ export default function Connect({ signer }: { signer: Signer }) {
             autoComplete="off"
             spellCheck={false}
             placeholder={t.exampleDomain}
+            {...fieldError(error, errorId)}
             value={name}
             onChange={(event) => setName(event.target.value)}
-            className="min-w-0 flex-1 basis-56 border-rule border-b-2 bg-transparent pb-1 caret-accent placeholder:text-rule focus:border-accent focus:outline-none"
+            className="min-w-0 flex-1 basis-56 border-field border-b-2 bg-transparent pb-1 caret-accent focus:border-accent focus:outline-hidden"
           />
         </div>
 
@@ -66,7 +66,7 @@ export default function Connect({ signer }: { signer: Signer }) {
           <Button type="submit" disabled={!name.trim() || busy}>
             {busy ? t.connect.connecting : t.connect.submit}
           </Button>
-          <ErrorText>{error}</ErrorText>
+          <ErrorText id={errorId}>{error}</ErrorText>
         </div>
       </form>
     </div>

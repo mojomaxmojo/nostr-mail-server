@@ -5,7 +5,7 @@ import { describeError } from '../lib/errors'
 import { npubOf, timeAgo } from '../lib/format'
 import KeyForm from './KeyForm'
 import KeySearch, { useKeySearch } from './KeySearch'
-import { CopyButton, ErrorText } from './ui'
+import { CopyButton, ErrorText, ROW_BUTTON, Target } from './ui'
 
 interface Props {
   blockedKeys: BlockedKey[]
@@ -77,14 +77,9 @@ function BlockedKeyRow({
       </div>
       <div className="flex shrink-0 items-center gap-1">
         <CopyButton text={npub} label={npub} />
-        <button
-          type="button"
-          onClick={unblock}
-          disabled={busy}
-          aria-label={t.blockedKeys.unblockLabel(npub)}
-          className="cursor-pointer rounded px-1.5 py-0.5 text-muted text-sm hover:bg-rule/60 hover:text-ink disabled:opacity-50"
-        >
+        <button type="button" onClick={unblock} disabled={busy} className={`${ROW_BUTTON} hover:text-ink`}>
           {busy ? t.addresses.unblocking : t.addresses.unblock}
+          <Target>{npub}</Target>
         </button>
       </div>
     </li>

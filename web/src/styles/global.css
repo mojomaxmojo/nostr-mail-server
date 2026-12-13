@@ -9,6 +9,8 @@
   --color-ink: #18223a;
   --color-muted: #5c6579;
   --color-rule: #d4d9de;
+  /* Borders of the fields, at 3:1 against the page. */
+  --color-field: #808999;
   --color-accent: #2a44c9;
   --color-ok: #1c7a50;
   --color-wait: #9a5b00;
@@ -22,6 +24,7 @@
     --color-ink: #e5e8ee;
     --color-muted: #98a1b3;
     --color-rule: #273149;
+    --color-field: #5f6b84;
     --color-accent: #8fa2ff;
     --color-ok: #5cc896;
     --color-wait: #e3a748;
@@ -40,6 +43,10 @@
 
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-accent;
+  }
+
+  ::placeholder {
+    color: var(--color-muted);
   }
 
   /* Japanese headings break between phrases rather than inside a word. */

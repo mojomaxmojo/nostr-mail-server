@@ -1,8 +1,8 @@
-import { type SubmitEvent, useState } from 'react'
+import { type SubmitEvent, useId, useState } from 'react'
 import { useMessages } from '../i18n'
 import { QUOTA_NAMES, type QuotaName, type Quotas } from '../lib/api'
 import { describeError } from '../lib/errors'
-import { Button, ErrorText } from './ui'
+import { Button, ErrorText, FIELD } from './ui'
 
 interface Props {
   quotas: Quotas
@@ -16,6 +16,7 @@ export default function QuotaSettings({ quotas, onSave }: Props) {
   const [values, setValues] = useState(current)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const errorId = useId()
   const changed = QUOTA_NAMES.some((name) => values[name].trim() !== current[name])
 
   async function submit(event: SubmitEvent<HTMLFormElement>) {
@@ -48,9 +49,10 @@ export default function QuotaSettings({ quotas, onSave }: Props) {
               step={1}
               inputMode="numeric"
               placeholder={t.quotas.noLimit}
+              aria-describedby={error ? errorId : undefined}
               value={values[name]}
               onChange={(event) => setValues({ ...values, [name]: event.target.value })}
-              className="mt-1 w-36 rounded-md border border-rule bg-surface px-3 py-2 text-sm"
+              className={`${FIELD} mt-1 w-36`}
             />
             <p className="mt-1 max-w-xl text-muted text-sm">{t.quotas.notes[name]}</p>
           </div>
@@ -60,7 +62,7 @@ export default function QuotaSettings({ quotas, onSave }: Props) {
         <Button type="submit" variant="secondary" disabled={!changed || busy}>
           {busy ? t.common.saving : t.common.save}
         </Button>
-        <ErrorText>{error}</ErrorText>
+        <ErrorText id={errorId}>{error}</ErrorText>
       </div>
     </form>
   )

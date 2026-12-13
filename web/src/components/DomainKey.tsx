@@ -1,18 +1,15 @@
-import { type SubmitEvent, useState } from 'react'
+import { type SubmitEvent, useId, useState } from 'react'
 import { useMessages } from '../i18n'
 import type { Api, Domain } from '../lib/api'
 import { describeError } from '../lib/errors'
 import { npubOf } from '../lib/format'
-import { Button, CopyButton, ErrorText } from './ui'
+import { Button, CopyButton, ErrorText, FIELD, fieldError, ROW_BUTTON } from './ui'
 
 interface Props {
   domain: Domain
   api: Api
   onChange: (domain: Domain) => void
 }
-
-const ROW_BUTTON =
-  'shrink-0 cursor-pointer rounded px-1.5 py-0.5 text-muted text-sm hover:bg-rule/60 hover:text-ink disabled:opacity-50'
 
 export default function DomainKey({ domain, api, onChange }: Props) {
   const t = useMessages()
@@ -55,18 +52,15 @@ export default function DomainKey({ domain, api, onChange }: Props) {
             <p className="text-muted text-sm">{t.domainKey.secretKey}</p>
           </div>
           <div className="flex shrink-0 items-center gap-1">
-            {nsec ? (
-              <>
-                <CopyButton text={nsec} label={t.domainKey.theSecretKey} />
-                <button type="button" onClick={() => setNsec(null)} className={ROW_BUTTON}>
-                  {t.domainKey.hide}
-                </button>
-              </>
-            ) : (
-              <button type="button" onClick={reveal} disabled={busy} className={ROW_BUTTON}>
-                {busy ? t.common.loading : t.domainKey.show}
-              </button>
-            )}
+            {nsec && <CopyButton text={nsec} label={t.domainKey.theSecretKey} />}
+            <button
+              type="button"
+              onClick={nsec ? () => setNsec(null) : reveal}
+              disabled={busy}
+              className={`${ROW_BUTTON} hover:text-ink`}
+            >
+              {nsec ? t.domainKey.hide : busy ? t.common.loading : t.domainKey.show}
+            </button>
           </div>
         </li>
       </ul>
@@ -81,6 +75,7 @@ function KeyForm({ domain, api, onChange }: Props) {
   const [value, setValue] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const errorId = useId()
   const id = `domain-key-${domain.domain}`
   const nsec = value.trim()
 
@@ -114,16 +109,17 @@ function KeyForm({ domain, api, onChange }: Props) {
           autoComplete="off"
           spellCheck={false}
           placeholder={t.domainKey.placeholder}
+          {...fieldError(error, errorId)}
           value={value}
           onChange={(event) => setValue(event.target.value)}
-          className="mt-2 w-full rounded-md border border-rule bg-surface px-3 py-2 font-mono text-sm"
+          className={`${FIELD} mt-2 w-full font-mono`}
         />
       </div>
       <div className="flex flex-wrap items-center gap-4">
         <Button type="submit" variant="secondary" disabled={!nsec || busy}>
           {busy ? t.domainKey.replacing : t.domainKey.submit}
         </Button>
-        <ErrorText>{error}</ErrorText>
+        <ErrorText id={errorId}>{error}</ErrorText>
       </div>
     </form>
   )

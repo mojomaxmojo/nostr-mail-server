@@ -1,7 +1,7 @@
-import { type SubmitEvent, useState } from 'react'
+import { type SubmitEvent, useId, useState } from 'react'
 import { useMessages } from '../i18n'
 import { describeError } from '../lib/errors'
-import { Button, ErrorText } from './ui'
+import { Button, ErrorText, FIELD, fieldError } from './ui'
 
 interface Props {
   id: string
@@ -17,6 +17,7 @@ export default function KeyForm({ id, label, submit, submitting, onSubmit }: Pro
   const [key, setKey] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const errorId = useId()
 
   async function send(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -47,16 +48,17 @@ export default function KeyForm({ id, label, submit, submitting, onSubmit }: Pro
           autoComplete="off"
           spellCheck={false}
           placeholder="npub1..."
+          {...fieldError(error, errorId)}
           value={key}
           onChange={(event) => setKey(event.target.value)}
-          className="mt-1 w-full rounded-md border border-rule bg-surface px-3 py-2 font-mono text-sm"
+          className={`${FIELD} mt-1 w-full font-mono`}
         />
       </div>
       <div className="flex flex-wrap items-center gap-4">
         <Button type="submit" variant="secondary" disabled={!key.trim() || busy}>
           {busy ? submitting : submit}
         </Button>
-        <ErrorText>{error}</ErrorText>
+        <ErrorText id={errorId}>{error}</ErrorText>
       </div>
     </form>
   )

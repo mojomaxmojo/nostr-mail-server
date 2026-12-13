@@ -3,7 +3,7 @@ import { useLocale, useMessages } from '../i18n'
 import type { AbuseReport } from '../lib/api'
 import { describeError } from '../lib/errors'
 import { byteSize, timeAgo } from '../lib/format'
-import { Button, ErrorText } from './ui'
+import { Button, Confirmation, ErrorText } from './ui'
 
 // A message can reach the size limit of the server, too much for the page to lay out.
 const MAX_SHOWN_CHARS = 200_000
@@ -61,9 +61,7 @@ export default function AbuseReportRow({ report, load, onDelete }: Props) {
     <li className="px-4 py-4">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <p className="min-w-0 break-words font-medium">{report.subject || t.abuseReport.noSubject}</p>
-        <p className="text-muted text-sm" title={new Date(report.receivedAt).toLocaleString(locale)}>
-          {timeAgo(report.receivedAt, locale)}
-        </p>
+        <p className="text-muted text-sm">{timeAgo(report.receivedAt, locale)}</p>
       </div>
       <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-muted text-sm">
         <span className="break-words">
@@ -71,6 +69,7 @@ export default function AbuseReportRow({ report, load, onDelete }: Props) {
         </span>
         <span className="break-all">{t.abuseReport.to(report.domain)}</span>
         <span>{byteSize(report.size, locale)}</span>
+        <time dateTime={report.receivedAt}>{new Date(report.receivedAt).toLocaleString(locale)}</time>
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
         <Button variant="quiet" aria-expanded={open} aria-controls={id} onClick={toggle} disabled={busy}>
@@ -80,21 +79,20 @@ export default function AbuseReportRow({ report, load, onDelete }: Props) {
           <a
             href={message.url}
             download={`abuse-${report.domain}-${report.id}.eml`}
-            className="text-muted underline decoration-rule underline-offset-4 hover:text-ink hover:decoration-muted"
+            className="text-muted underline decoration-rule underline-offset-4 hover:text-ink hover:decoration-muted pointer-coarse:py-3"
           >
             {t.abuseReport.download}
           </a>
         )}
         {confirming ? (
-          <>
-            <span>{t.abuseReport.confirm}</span>
-            <Button variant="quiet" className="text-bad" onClick={remove} disabled={deleting}>
-              {deleting ? t.abuseReport.deleting : t.abuseReport.delete}
-            </Button>
-            <Button variant="quiet" onClick={() => setConfirming(false)} disabled={deleting}>
-              {t.common.cancel}
-            </Button>
-          </>
+          <Confirmation
+            question={t.abuseReport.confirm}
+            action={t.abuseReport.delete}
+            acting={t.abuseReport.deleting}
+            busy={deleting}
+            onConfirm={remove}
+            onCancel={() => setConfirming(false)}
+          />
         ) : (
           <Button variant="quiet" onClick={() => setConfirming(true)}>
             {t.abuseReport.delete}
@@ -104,7 +102,11 @@ export default function AbuseReportRow({ report, load, onDelete }: Props) {
       </div>
       {open && message && (
         <div id={id} className="mt-3">
-          <pre className="max-h-96 overflow-auto whitespace-pre-wrap break-words rounded-md border border-rule bg-paper p-3 font-mono text-xs leading-5">
+          <pre
+            // biome-ignore lint/a11y/noNoninteractiveTabindex: the keyboard scrolls a region only once it has the focus
+            tabIndex={0}
+            className="max-h-96 overflow-auto whitespace-pre-wrap break-words rounded-md border border-rule bg-paper p-3 font-mono text-xs leading-5"
+          >
             {message.text.slice(0, MAX_SHOWN_CHARS)}
           </pre>
           {message.text.length > MAX_SHOWN_CHARS && <p className="mt-1 text-muted text-sm">{t.abuseReport.cutShort}</p>}

@@ -9,6 +9,7 @@ const count = (n: number, one: string, few: string, many: string) => {
 
 const ru: Messages = {
   language: 'Русский',
+  languageMenu: (language: string) => `Язык: ${language}`,
   exampleDomain: 'vashdomen.ru',
 
   pages: {
@@ -133,7 +134,6 @@ const ru: Messages = {
     credential: 'Или используйте bunker либо свой секретный ключ',
     credentialPlaceholder: 'bunker://..., name@domain, nsec1... или ncryptsec1...',
     passwordLabel: 'Пароль от ncryptsec',
-    password: 'Пароль',
     keyStays: 'Ключ остаётся в этом браузере и никуда не отправляется. Чтобы удалить его, выйдите из аккаунта.',
     approve: 'Ваш bunker просит вас разрешить доступ этому сайту.',
     openApproval: 'Открыть страницу подтверждения',
@@ -270,30 +270,22 @@ const ru: Messages = {
     allowing: 'Разрешение',
     allowAll: 'Разрешить все',
     allowAgain: 'Разрешить снова',
-    allowAgainLabel: (address: string) => `Снова разрешить ${address}`,
     private: 'Приватный',
     disabled: 'Отключён',
     makePublic: 'Сделать публичным',
     makePrivate: 'Сделать приватным',
-    privacyLabel: (address: string, isPrivate: boolean) =>
-      `Сделать ${address} ${isPrivate ? 'публичным' : 'приватным'}`,
     enable: 'Включить',
     disable: 'Отключить',
-    stateLabel: (address: string, enabled: boolean) => `${enabled ? 'Отключить' : 'Включить'} ${address}`,
-    removeLabel: (address: string) => `Удалить ${address}`,
     keys: 'Ключи',
-    keysLabel: (address: string) => `Изменить ключи адреса ${address}`,
     keysNote:
       'Каждый ключ получает письма на этот адрес и может отправлять с него. Если ключей больше одного, адрес приватный: NIP-05 показывает только один ключ, поэтому письма из приложений Nostr должны проходить через этот сервер, чтобы дойти до всех.',
     newKey: 'Новый ключ',
     addKey: 'Добавить ключ',
     removeKey: 'Убрать',
     removingKey: 'Удаление',
-    removeKeyLabel: (npub: string, address: string) => `Убрать ${npub} из адреса ${address}`,
     counts: (received: number, blocked: number, sent: number) =>
       `Получено: ${received}, заблокировано: ${blocked}, отправлено: ${sent}`,
     senders: (n: number) => (n ? `Заблокированные отправители (${n})` : 'Заблокировать отправителей'),
-    sendersLabel: (address: string) => `Изменить отправителей, которых блокирует ${address}`,
     sendersNote:
       'Письма от этих отправителей принимаются и молча отбрасываются, как у отключённого адреса. Домен блокирует и свои поддомены. Каждое письмо проверяется по полю From и по отправителю из конверта.',
     newSender: 'Отправитель для блокировки',
@@ -302,7 +294,6 @@ const ru: Messages = {
     blocking: 'Блокировка',
     unblock: 'Разблокировать',
     unblocking: 'Разблокировка',
-    unblockLabel: (sender: string, address: string) => `Разблокировать ${sender} для ${address}`,
     newAddress: 'Новый адрес',
     namePlaceholder: 'имя',
     nameLength: (n: number) => `Минимум ${count(n, 'символ', 'символа', 'символов')}.`,
@@ -409,9 +400,7 @@ const ru: Messages = {
     tried: (address: string) => `Пытался отправить письмо с ${address} и не написал сообщения.`,
     triedWhen: (when: string) => `Пытался отправить письмо ${when}`,
     accept: 'Принять',
-    acceptLabel: (npub: string) => `Принять ${npub}`,
     refuse: 'Отклонить',
-    refuseLabel: (npub: string) => `Отклонить ${npub}`,
     more: (n: number) =>
       `Ещё ${count(n, 'запрос', 'запроса', 'запросов')} с меньшим числом подписчиков. Ответьте на запросы выше и перезагрузите страницу, чтобы их увидеть.`,
   },
@@ -422,9 +411,7 @@ const ru: Messages = {
     invitedBy: (npub: string, when: string) => `Приглашён ключом ${npub} ${when}`,
     broughtIn: (n: number) => `Привёл участников: ${n}`,
     blocked: 'Заблокирован',
-    blockLabel: (npub: string) => `Заблокировать ${npub}`,
     blockBranch: 'Заблокировать ветку',
-    blockBranchLabel: (npub: string) => `Заблокировать ${npub} и всех, кого привёл этот ключ`,
     confirmBranch: (n: number) =>
       n === 1
         ? 'Заблокировать этот ключ и приведённого им участника?'
@@ -444,7 +431,6 @@ const ru: Messages = {
     note: 'Заблокированный ключ не отправляет писем и не создаёт адресов. Его адреса по-прежнему принимают письма.',
     empty: 'Заблокированных ключей нет.',
     blocked: (when: string) => `Заблокирован ${when}`,
-    unblockLabel: (npub: string) => `Разблокировать ${npub}`,
     newKey: 'Ключ для блокировки',
     submit: 'Заблокировать ключ',
   },

@@ -1,10 +1,10 @@
-import { type SubmitEvent, useState } from 'react'
+import { type SubmitEvent, useId, useState } from 'react'
 import { useLocale, useMessages } from '../i18n'
 import type { Account, Api, JoinRequest as JoinRequestState } from '../lib/api'
 import { describeError } from '../lib/errors'
 import { timeAgo } from '../lib/format'
 import NpubNotice from './NpubNotice'
-import { Button, ErrorText } from './ui'
+import { Button, ErrorText, FIELD, fieldError } from './ui'
 
 const MAX_MESSAGE_LENGTH = 500
 
@@ -47,6 +47,7 @@ function RequestForm({ label, onSubmit }: { label: string; onSubmit: (message: s
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const errorId = useId()
 
   async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -69,15 +70,16 @@ function RequestForm({ label, onSubmit }: { label: string; onSubmit: (message: s
         id="join-message"
         rows={3}
         maxLength={MAX_MESSAGE_LENGTH}
+        {...fieldError(error, errorId)}
         value={message}
         onChange={(event) => setMessage(event.target.value)}
-        className="mt-2 w-full rounded-md border border-rule bg-surface px-3 py-2 text-sm"
+        className={`${FIELD} mt-2 w-full`}
       />
       <div className="mt-2 flex flex-wrap items-center gap-4">
         <Button type="submit" variant="secondary" disabled={!message.trim() || busy}>
           {busy ? t.joinRequest.submitting : t.joinRequest.submit}
         </Button>
-        <ErrorText>{error}</ErrorText>
+        <ErrorText id={errorId}>{error}</ErrorText>
       </div>
     </form>
   )

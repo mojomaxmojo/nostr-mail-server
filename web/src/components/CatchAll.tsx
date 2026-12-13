@@ -1,9 +1,9 @@
-import { type SubmitEvent, useState } from 'react'
+import { type SubmitEvent, useId, useState } from 'react'
 import { useMessages } from '../i18n'
 import type { Api, Domain } from '../lib/api'
 import { describeError } from '../lib/errors'
 import { npubOf } from '../lib/format'
-import { Button, ErrorText } from './ui'
+import { Button, ErrorText, FIELD, fieldError } from './ui'
 
 // Keyed by the key of the catch-all, so that a save shows what the server stored.
 export default function CatchAll({
@@ -23,6 +23,7 @@ export default function CatchAll({
   const [key, setKey] = useState(current)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const errorId = useId()
   const ready = key.trim() !== '' && !(on && key.trim() === current)
 
   async function save(pubkey: string | null) {
@@ -62,9 +63,10 @@ export default function CatchAll({
             autoComplete="off"
             spellCheck={false}
             placeholder="npub1..."
+            {...fieldError(error, errorId)}
             value={key}
             onChange={(event) => setKey(event.target.value)}
-            className="mt-1 w-full rounded-md border border-rule bg-surface px-3 py-2 font-mono text-sm"
+            className={`${FIELD} mt-1 w-full font-mono`}
           />
           <div className="mt-3 flex flex-wrap items-center gap-4">
             <Button type="submit" variant="secondary" disabled={!ready || busy}>
@@ -75,7 +77,7 @@ export default function CatchAll({
                 {t.catchAll.turnOff}
               </Button>
             )}
-            <ErrorText>{error}</ErrorText>
+            <ErrorText id={errorId}>{error}</ErrorText>
           </div>
         </>
       )}

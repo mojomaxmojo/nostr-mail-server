@@ -3,7 +3,7 @@ import { useLocale, useMessages } from '../i18n'
 import type { Address, AddressSettings, Api, DeletedAddress } from '../lib/api'
 import { describeError } from '../lib/errors'
 import { npubOf, shortNpub } from '../lib/format'
-import { Button, CopyButton, ErrorText } from './ui'
+import { Button, CopyButton, ErrorText, FIELD, fieldError, ROW_BUTTON, Target } from './ui'
 
 interface Props {
   domain: string
@@ -11,8 +11,6 @@ interface Props {
   api: Api
   ownPubkey: string
 }
-
-const ACTION = 'cursor-pointer rounded px-1.5 py-0.5 text-muted text-sm hover:bg-rule/60 disabled:opacity-50'
 
 const byLocalPart = (left: { localPart: string }, right: { localPart: string }) =>
   left.localPart.localeCompare(right.localPart)
@@ -168,7 +166,9 @@ function DeletedAddresses({
 
   return (
     <details className="mt-8 text-sm">
-      <summary className="w-fit cursor-pointer text-muted hover:text-ink">{t.deleted(deleted.length)}</summary>
+      <summary className="w-fit cursor-pointer text-muted hover:text-ink pointer-coarse:py-3">
+        {t.deleted(deleted.length)}
+      </summary>
       <p className="mt-2 max-w-xl text-muted">{t.deletedNote}</p>
       <ul className="mt-3 divide-y divide-rule rounded-lg border border-rule bg-surface">
         {deleted.map((entry) => (
@@ -197,14 +197,9 @@ function DeletedRow({ address, onAllow }: { address: string; onAllow: () => Prom
   return (
     <li className="flex items-start justify-between gap-3 px-4 py-2">
       <span className="min-w-0 break-all font-mono leading-6">{address}</span>
-      <button
-        type="button"
-        onClick={allow}
-        disabled={busy}
-        aria-label={t.allowAgainLabel(address)}
-        className={`${ACTION} shrink-0 hover:text-ink`}
-      >
+      <button type="button" onClick={allow} disabled={busy} className={`${ROW_BUTTON} hover:text-ink`}>
         {busy ? t.allowing : t.allowAgain}
+        <Target>{address}</Target>
       </button>
     </li>
   )
@@ -294,10 +289,10 @@ export function AddressRow({
               type="button"
               onClick={() => run('privacy', onTogglePrivacy)}
               disabled={pending !== null}
-              aria-label={t.addresses.privacyLabel(address, isPrivate)}
-              className={`${ACTION} hover:text-ink`}
+              className={`${ROW_BUTTON} hover:text-ink`}
             >
               {pending === 'privacy' ? t.common.saving : isPrivate ? t.addresses.makePublic : t.addresses.makePrivate}
+              <Target>{address}</Target>
             </button>
           )}
           {onToggleEnabled && (
@@ -305,10 +300,10 @@ export function AddressRow({
               type="button"
               onClick={() => run('state', onToggleEnabled)}
               disabled={pending !== null}
-              aria-label={t.addresses.stateLabel(address, enabled)}
-              className={`${ACTION} hover:text-ink`}
+              className={`${ROW_BUTTON} hover:text-ink`}
             >
               {pending === 'state' ? t.common.saving : enabled ? t.addresses.disable : t.addresses.enable}
+              <Target>{address}</Target>
             </button>
           )}
           {keys && (
@@ -317,10 +312,10 @@ export function AddressRow({
               onClick={() => setEditingKeys(!editingKeys)}
               aria-expanded={editingKeys}
               aria-controls={keysId}
-              aria-label={t.addresses.keysLabel(address)}
-              className={`${ACTION} hover:text-ink`}
+              className={`${ROW_BUTTON} hover:text-ink`}
             >
               {t.addresses.keys}
+              <Target>{address}</Target>
             </button>
           )}
           {senders && (
@@ -329,10 +324,10 @@ export function AddressRow({
               onClick={() => setEditingSenders(!editingSenders)}
               aria-expanded={editingSenders}
               aria-controls={sendersId}
-              aria-label={t.addresses.sendersLabel(address)}
-              className={`${ACTION} hover:text-ink`}
+              className={`${ROW_BUTTON} hover:text-ink`}
             >
               {t.addresses.senders(senders.blocked.length)}
+              <Target>{address}</Target>
             </button>
           )}
           {onRemove && (
@@ -340,27 +335,28 @@ export function AddressRow({
               type="button"
               onClick={() => run('removal', onRemove)}
               disabled={pending !== null}
-              aria-label={t.addresses.removeLabel(address)}
-              className={`${ACTION} hover:text-bad`}
+              className={`${ROW_BUTTON} hover:text-bad`}
             >
               {pending === 'removal' ? t.common.removing : t.common.remove}
+              <Target>{address}</Target>
             </button>
           )}
         </div>
       </div>
-      {keys && editingKeys && <KeyEditor id={keysId} address={address} keys={keys} />}
-      {senders && editingSenders && <SenderEditor id={sendersId} address={address} senders={senders} />}
+      {keys && editingKeys && <KeyEditor id={keysId} keys={keys} />}
+      {senders && editingSenders && <SenderEditor id={sendersId} senders={senders} />}
     </li>
   )
 }
 
 // Saves on each change. The last key cannot be removed: the address is removed instead.
-function KeyEditor({ id, address, keys }: { id: string; address: string; keys: Keys }) {
+function KeyEditor({ id, keys }: { id: string; keys: Keys }) {
   const t = useMessages()
   const [key, setKey] = useState('')
   const [pending, setPending] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const inputId = useId()
+  const errorId = useId()
 
   async function save(pubkeys: string[], action: string): Promise<boolean> {
     setPending(action)
@@ -403,10 +399,10 @@ function KeyEditor({ id, address, keys }: { id: string; address: string; keys: K
                     )
                   }
                   disabled={pending !== null}
-                  aria-label={t.addresses.removeKeyLabel(npub, address)}
-                  className={`${ACTION} shrink-0 hover:text-bad`}
+                  className={`${ROW_BUTTON} hover:text-bad`}
                 >
                   {pending === pubkey ? t.addresses.removingKey : t.addresses.removeKey}
+                  <Target>{npub}</Target>
                 </button>
               )}
             </li>
@@ -425,26 +421,28 @@ function KeyEditor({ id, address, keys }: { id: string; address: string; keys: K
             autoComplete="off"
             spellCheck={false}
             placeholder="npub1..."
+            {...fieldError(error, errorId)}
             value={key}
             onChange={(event) => setKey(event.target.value)}
-            className="min-w-0 flex-1 basis-64 rounded-md border border-rule bg-surface px-3 py-2 font-mono text-sm"
+            className={`${FIELD} min-w-0 flex-1 basis-64 font-mono`}
           />
           <Button type="submit" variant="secondary" disabled={!key.trim() || pending !== null}>
             {pending === 'add' ? t.addresses.adding : t.addresses.addKey}
           </Button>
         </div>
       </form>
-      <ErrorText>{error}</ErrorText>
+      <ErrorText id={errorId}>{error}</ErrorText>
     </div>
   )
 }
 
-function SenderEditor({ id, address, senders }: { id: string; address: string; senders: Senders }) {
+function SenderEditor({ id, senders }: { id: string; senders: Senders }) {
   const t = useMessages()
   const [sender, setSender] = useState('')
   const [pending, setPending] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const inputId = useId()
+  const errorId = useId()
 
   async function run(task: () => Promise<void>, action: string): Promise<boolean> {
     setPending(action)
@@ -478,10 +476,10 @@ function SenderEditor({ id, address, senders }: { id: string; address: string; s
                 type="button"
                 onClick={() => run(() => senders.onUnblock(blocked), blocked)}
                 disabled={pending !== null}
-                aria-label={t.addresses.unblockLabel(blocked, address)}
-                className={`${ACTION} shrink-0 hover:text-ink`}
+                className={`${ROW_BUTTON} hover:text-ink`}
               >
                 {pending === blocked ? t.addresses.unblocking : t.addresses.unblock}
+                <Target>{blocked}</Target>
               </button>
             </li>
           ))}
@@ -499,16 +497,17 @@ function SenderEditor({ id, address, senders }: { id: string; address: string; s
             autoComplete="off"
             spellCheck={false}
             placeholder={t.addresses.senderPlaceholder}
+            {...fieldError(error, errorId)}
             value={sender}
             onChange={(event) => setSender(event.target.value)}
-            className="min-w-0 flex-1 basis-64 rounded-md border border-rule bg-surface px-3 py-2 font-mono text-sm"
+            className={`${FIELD} min-w-0 flex-1 basis-64 font-mono`}
           />
           <Button type="submit" variant="secondary" disabled={!sender.trim() || pending !== null}>
             {pending === 'block' ? t.addresses.blocking : t.addresses.block}
           </Button>
         </div>
       </form>
-      <ErrorText>{error}</ErrorText>
+      <ErrorText id={errorId}>{error}</ErrorText>
     </div>
   )
 }
@@ -597,11 +596,14 @@ export function AddressForm({
             autoComplete="off"
             spellCheck={false}
             placeholder={t.addresses.namePlaceholder}
-            aria-describedby={minNameLength > 1 ? `${id}-length` : undefined}
+            aria-invalid={error !== null}
+            aria-describedby={
+              [minNameLength > 1 && `${id}-length`, error && `${id}-error`].filter(Boolean).join(' ') || undefined
+            }
             size={Math.max(localPart.length, 4)}
             value={localPart}
             onChange={(event) => setLocalPart(event.target.value)}
-            className="min-w-0 border-rule border-b-2 bg-transparent caret-accent placeholder:text-rule focus:border-accent focus:outline-none"
+            className="min-w-0 border-field border-b-2 bg-transparent caret-accent focus:border-accent focus:outline-hidden pointer-coarse:py-2.5"
           />
           {domains.length > 1 ? (
             <>
@@ -610,7 +612,7 @@ export function AddressForm({
                 aria-label={t.common.domain}
                 value={domain}
                 onChange={(event) => setDomain(event.target.value)}
-                className="min-w-0 cursor-pointer border-rule border-b-2 bg-transparent text-muted focus:border-accent focus:outline-none"
+                className="min-w-0 cursor-pointer border-field border-b-2 bg-transparent text-muted focus:border-accent focus:outline-hidden pointer-coarse:py-2.5"
               >
                 {domains.map((name) => (
                   <option key={name} value={name}>
@@ -641,13 +643,14 @@ export function AddressForm({
             autoComplete="off"
             spellCheck={false}
             placeholder="npub1..."
+            aria-describedby={error ? `${id}-error` : undefined}
             value={pubkey}
             onChange={(event) => setPubkey(event.target.value)}
-            className="mt-1 w-full rounded-md border border-rule bg-surface px-3 py-2 font-mono text-sm"
+            className={`${FIELD} mt-1 w-full font-mono`}
           />
         </div>
       )}
-      <label className="flex w-fit cursor-pointer items-start gap-2 text-sm">
+      <label className="flex w-fit cursor-pointer items-start gap-2 text-sm pointer-coarse:py-1">
         <input
           type="checkbox"
           checked={isPrivate}
@@ -671,7 +674,7 @@ export function AddressForm({
         >
           {pending === 'random' ? t.addresses.adding : t.addresses.addRandom}
         </Button>
-        <ErrorText>{error}</ErrorText>
+        <ErrorText id={`${id}-error`}>{error}</ErrorText>
       </div>
       <p id={`${id}-random`} className="text-muted text-sm">
         {t.addresses.randomNote}

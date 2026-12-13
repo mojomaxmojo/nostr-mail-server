@@ -63,7 +63,7 @@ function HostChoice({ domain, api, onChange }: { domain: Domain; api: Api; onCha
       <legend className="sr-only">{t.nip05.hostLegend(domain.domain)}</legend>
       <div className="space-y-1.5 text-sm">
         {HOSTS.map((value) => (
-          <label key={value} className="flex w-fit cursor-pointer items-center gap-2">
+          <label key={value} className="flex w-fit cursor-pointer items-center gap-2 pointer-coarse:py-3">
             <input
               type="radio"
               name="nip05"
@@ -121,7 +121,9 @@ function StaticNames({ domain, api }: { domain: Domain; api: Api }) {
 
   return (
     <details onToggle={(event) => event.currentTarget.open && load()}>
-      <summary className="w-fit cursor-pointer text-muted hover:text-ink">{t.nip05.withoutRelay}</summary>
+      <summary className="w-fit cursor-pointer text-muted hover:text-ink pointer-coarse:py-3">
+        {t.nip05.withoutRelay}
+      </summary>
       <div className="mt-2 space-y-2">
         <p className="text-muted">{t.nip05.staticNote}</p>
         <Snippet text={JSON.stringify({ names }, null, 2)} label={t.nip05.names} />
@@ -134,7 +136,7 @@ function StaticNames({ domain, api }: { domain: Domain; api: Api }) {
 function Example({ title, text }: { title: string; text: string }) {
   return (
     <details>
-      <summary className="w-fit cursor-pointer text-muted hover:text-ink">{title}</summary>
+      <summary className="w-fit cursor-pointer text-muted hover:text-ink pointer-coarse:py-3">{title}</summary>
       <div className="mt-2">
         <Snippet text={text} label={title} />
       </div>
@@ -145,7 +147,10 @@ function Example({ title, text }: { title: string; text: string }) {
 function Snippet({ text, label }: { text: string; label: string }) {
   return (
     <div className="flex items-start justify-between gap-2 rounded-md border border-rule bg-surface py-2 pr-2 pl-3">
-      <pre className="min-w-0 overflow-x-auto py-0.5 font-mono text-xs leading-5">{text}</pre>
+      {/* biome-ignore lint/a11y/noNoninteractiveTabindex: the keyboard scrolls a region only once it has the focus */}
+      <pre tabIndex={0} className="min-w-0 overflow-x-auto py-0.5 font-mono text-xs leading-5">
+        {text}
+      </pre>
       <CopyButton text={text} label={label} />
     </div>
   )

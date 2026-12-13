@@ -133,6 +133,7 @@ function Overview({ initial, api }: { initial: AdminOverview; api: Api }) {
   const { domains, members, blockedKeys, settings, abuseReports, serverRecords } = overview
   const sending = domains.filter((domain) => domainStatus(domain, t.domainStatus).tone === 'ok').length
   const addresses = domains.reduce((total, domain) => total + domain.addressCount, 0)
+  const problems = problemsIn(serverRecords)
 
   const tabs: TabLink<Tab>[] = [
     { id: 'domains', label: t.admin.tabs.domains },
@@ -141,7 +142,7 @@ function Overview({ initial, api }: { initial: AdminOverview; api: Api }) {
     { id: 'blocked', label: t.admin.tabs.blocked, count: blockedKeys.length },
     { id: 'quotas', label: t.admin.tabs.quotas },
     { id: 'abuse', label: t.admin.tabs.abuse, count: abuseReports.length },
-    { id: 'server', label: t.admin.tabs.server, count: problemsIn(serverRecords), tone: 'bad' },
+    { id: 'server', label: t.admin.tabs.server, count: problems, tone: 'bad', countLabel: t.admin.toFix(problems) },
     { id: 'settings', label: t.admin.tabs.settings },
   ]
   const tab = tabs.find(({ id }) => id === hash)?.id ?? opening
@@ -267,7 +268,10 @@ function DomainRow({ domain }: { domain: AdminDomain }) {
 
   return (
     <li>
-      <a href={domainHref(domain.domain, locale)} className="block px-4 py-4 hover:bg-paper">
+      <a
+        href={domainHref(domain.domain, locale)}
+        className="block px-4 py-4 hover:bg-paper focus-visible:-outline-offset-2"
+      >
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
           <p className="break-all font-medium">{domain.domain}</p>
           <p className={`text-sm ${TONES[status.tone]}`}>{status.text}</p>
