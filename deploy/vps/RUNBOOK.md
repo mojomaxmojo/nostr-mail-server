@@ -162,6 +162,33 @@ $V/sync-tls.sh
 Falls acme.sh meckert, das Zertifikat sei noch gültig: `--issue … --force`
 ergänzen (nur wenn Schritt 1 kein echtes CA-Zertifikat gezeigt hat).
 
+### Wenn `--dns dns_cf` scheitert („Add TXT record error“)
+
+Das ist ein Cloudflare-API-Problem (fehlender/abgelaufener `CF_Token`,
+fehlendes `Zone:DNS:Edit`, oder Token ohne Zugriff auf Zone `imap.li`), nicht
+das Zertifikat. Ursache im acme.sh-Log nachsehen (`errors`/`message`/`code`).
+
+Da die A-Records direkt auf den VPS zeigen und Port 80 offen ist, genügt für
+`imap.li` und `nostr.imap.li` die HTTP-01-Challenge per Webroot — **ohne**
+Cloudflare-API:
+
+```sh
+# Webroot muss die Challenge ausliefern (centmin-Default- oder unsere Vhosts)
+mkdir -p /home/nginx/domains/nostr.imap.li/public/.well-known/acme-challenge
+echo ok > /home/nginx/domains/nostr.imap.li/public/.well-known/acme-challenge/test.txt
+curl -s http://nostr.imap.li/.well-known/acme-challenge/test.txt   # -> ok
+rm -f /home/nginx/domains/nostr.imap.li/public/.well-known/acme-challenge/test.txt
+
+/root/.acme.sh/acme.sh --issue -d nostr.imap.li \
+  -w /home/nginx/domains/nostr.imap.li/public \
+  --keylength ec-384 --preferred-chain "ISRG" --force
+```
+
+Danach wie oben `--install-cert`. Nur wer DNS-01 braucht (Wildcard o. ä.),
+hinterlegt einen Cloudflare-API-Token (Zone:DNS:Edit + Zone:Zone:Read, Zone
+`imap.li`) in `centmin` → acmetool → DNS API credentials bzw. exportiert
+`CF_Token`/`CF_Zone_ID` vor dem acme.sh-Aufruf.
+
 Prüfung:
 
 ```sh
