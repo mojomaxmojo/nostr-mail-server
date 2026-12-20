@@ -305,7 +305,10 @@ auf diesem Server anlegen und dort `/.well-known/nostr.json` wie im
 - **Podman-Netzwerk**: Redis und das Resolver-Netz sind `internal` (keine
   Default-Route); der Server hat dadurch nur die Default-Route über das
   `default`-Netz. Unbound hat die feste IP `192.0.2.254` und zusätzlich das
-  `default`-Netz für die Rekursion.
+  `default`-Netz für die Rekursion. Container haben kein IPv6; die
+  MX-Zustellung (`server/src/delivery.ts`) löst MX-Hosts deshalb auf ihre
+  IPv4-Adressen auf (`createIpv4Lookup`) und verbindet dorthin — sonst wählt
+  Node bei AAAA-Records IPv6 und scheitert mit `ENETUNREACH`.
 - **Backups** (optional): `age` installieren (`dnf install -y age`, ggf. EPEL),
   `BACKUP_RECIPIENT` in `.env` setzen und auf der Backup-Maschine
   `deploy/pull-backup.sh` wie in `deploy/README.md` beschrieben verwenden;

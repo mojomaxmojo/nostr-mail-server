@@ -28,6 +28,20 @@ export function createExchangerLookup(servers: string[] = []): (domain: string) 
   return (domain) => findExchangers(domain, (name) => resolver.resolveMx(name))
 }
 
+// The IPv4 addresses of an MX host, asked to the same resolver. The container
+// has no IPv6: connecting to an AAAA record fails with ENETUNREACH.
+export function createIpv4Lookup(servers: string[] = []): (name: string) => Promise<string[]> {
+  const resolver = createResolver(servers)
+  return async (name) => {
+    try {
+      return await resolver.resolve4(name)
+    } catch (error) {
+      if (NOT_FOUND_CODES.has((error as NodeJS.ErrnoException).code ?? '')) return []
+      throw error
+    }
+  }
+}
+
 // RFC 5321 5.1: the MX hosts in order of preference, or the domain itself when
 // it has none. RFC 7505: a single empty exchange means the domain takes no mail.
 export async function findExchangers(

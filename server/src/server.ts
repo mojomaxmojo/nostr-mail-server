@@ -2,7 +2,7 @@ import { buildApp } from './app.js'
 import { blossom } from './blossom.js'
 import { loadConfig } from './config.js'
 import { createSmtpTransport } from './delivery.js'
-import { createAuthResolver, createDnsLookup, createExchangerLookup } from './dns.js'
+import { createAuthResolver, createDnsLookup, createExchangerLookup, createIpv4Lookup } from './dns.js'
 import { createDnsblCheck } from './dnsbl.js'
 import { registerBlossomRoutes } from './handlers/blossom.js'
 import { registerRelayRoutes } from './handlers/relay.js'
@@ -58,6 +58,7 @@ const tlsReload = config.tls && tls ? reloadTls(smtp, config.tls, tls, smtpLogge
 const transport = createSmtpTransport({
   heloName: config.mxHost,
   findExchangers: createExchangerLookup(config.dnsServers),
+  findAddresses: createIpv4Lookup(config.dnsServers),
 })
 const outbox = new Outbox(
   repo,

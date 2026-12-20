@@ -1,3 +1,4 @@
+import { lookup } from 'node:dns/promises'
 import nodemailer, { type NodemailerError } from 'nodemailer'
 import { UndeliverableDomain } from './dns.js'
 
@@ -18,20 +19,30 @@ interface TransportOptions {
   // The EHLO name, which the address of this server should resolve back to.
   heloName: string
   findExchangers: (domain: string) => Promise<string[]>
+  // The IPv4 addresses of an MX host. The container has no IPv6, and when a
+  // host publishes an AAAA record Node connects to that first and fails with
+  // ENETUNREACH, so the MX host names are resolved to their IPv4 addresses and
+  // connected to by address, with the host name kept for the TLS servername.
+  findAddresses?: (host: string) => Promise<string[]>
   port?: number
 }
 
 // Delivers straight to the recipient domain's MX hosts, trying the next one
 // while a host cannot be reached or answers with a temporary error.
-export function createSmtpTransport({ heloName, findExchangers, port = 25 }: TransportOptions): MailTransport {
-  async function send(host: string, mailFrom: string, recipients: string[], message: Buffer) {
+export function createSmtpTransport({
+  heloName,
+  findExchangers,
+  findAddresses = defaultFindAddresses,
+  port = 25,
+}: TransportOptions): MailTransport {
+  async function send(address: string, host: string, mailFrom: string, recipients: string[], message: Buffer) {
     const transport = nodemailer.createTransport({
-      host,
+      host: address,
       port,
       name: heloName,
       // Opportunistic TLS, as between mail servers: their certificates are rarely checkable.
       opportunisticTLS: true,
-      tls: { rejectUnauthorized: false },
+      tls: { rejectUnauthorized: false, servername: host },
       connectionTimeout: CONNECTION_TIMEOUT_MS,
     })
     try {
@@ -53,20 +64,41 @@ export function createSmtpTransport({ heloName, findExchangers, port = 25 }: Tra
 
       let last = deferred(`No mail server of ${domain} could be reached`)
       for (const host of hosts) {
+        let addresses: string[]
         try {
-          const info = await send(host, mailFrom, recipients, message)
-          return resultsFor(recipients, info.rejectedErrors ?? [], delivered(info.response))
+          addresses = await findAddresses(host)
         } catch (error) {
-          const { rejectedErrors } = error as NodemailerError
-          if (rejectedErrors) return resultsFor(recipients, rejectedErrors, failed('Refused'))
-
-          last = resultOf(error as NodemailerError)
-          if (last.status === 'failed') break
+          last = deferred(`The address lookup of ${host} failed: ${(error as Error).message}`)
+          continue
         }
+        if (!addresses.length) {
+          last = deferred(`No IPv4 address for ${host}`)
+          continue
+        }
+
+        for (const address of addresses) {
+          try {
+            const info = await send(address, host, mailFrom, recipients, message)
+            return resultsFor(recipients, info.rejectedErrors ?? [], delivered(info.response))
+          } catch (error) {
+            const { rejectedErrors } = error as NodemailerError
+            if (rejectedErrors) return resultsFor(recipients, rejectedErrors, failed('Refused'))
+
+            last = resultOf(error as NodemailerError)
+            if (last.status === 'failed') break
+          }
+        }
+        if (last.status === 'failed') break
       }
       return sameFor(recipients, last)
     },
   }
+}
+
+// The system resolver, IPv4 only; an address literal passes through.
+async function defaultFindAddresses(host: string): Promise<string[]> {
+  const entries = await lookup(host, { family: 4, all: true })
+  return entries.map((entry) => entry.address)
 }
 
 function resultsFor(
