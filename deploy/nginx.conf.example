@@ -1,0 +1,110 @@
+# Nginx configuration for nostr-mail-server, replacing the Caddyfile when
+# Nginx already runs on the host (e.g. Centmin Mod). TLS via certbot, as usual.
+#
+# Ports on the host:
+#   25          -> Docker maps it to the server container directly (SMTP, not Nginx)
+#   80 / 443    -> Nginx, as configured below
+#
+# The server container listens on 127.0.0.1:3000 (API, relay, Blossom).
+# To bind it there, add to deploy/.env (Docker >= 20.10 supports it):
+#   actually set in compose.override.yml on the server service:
+#     ports: !reset ["127.0.0.1:3000:3000"]
+# and remove "25:2525" accordingly? No: keep "25:2525" for SMTP.
+
+# ---------------------------------------------------------------- SITE_HOST
+# The site and the API share one origin, because NIP-98 binds each request to
+# the URL the browser signs. /admin is the admin page (built as admin.html),
+# /admin/* the API.
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
+    server_name mail.example.com;
+
+    ssl_certificate     /etc/letsencrypt/live/mail.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/mail.example.com/privkey.pem;
+
+    # API routes -> server container
+    location ~ ^(/account|/domains/|/members/|/admin/|/\.well-known/nostr\.json|/nip05/|/healthz)$ {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+    }
+
+    # Static pages, built as <name>.html
+    root /var/www/nostr-mail;
+    index index.html;
+    location / {
+        try_files $uri.html $uri =404;
+    }
+}
+
+# HTTP -> HTTPS
+server {
+    listen 80;
+    listen [::]:80;
+    server_name mail.example.com;
+    location /.well-known/acme-challenge/ { root /var/www/html; }
+    location / { return 301 https://$host$request_uri; }
+}
+
+# ------------------------------------------------- nostr.SITE_HOST
+# Relay (wss://) and Blossom server, on a host name of their own so that no
+# uploaded blob shares the origin of the site, where signed-in accounts keep
+# their keys.
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
+    server_name nostr.mail.example.com;
+
+    ssl_certificate     /etc/letsencrypt/live/nostr.mail.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/nostr.mail.example.com/privkey.pem;
+
+    location = /healthz { proxy_pass http://127.0.0.1:3000; }
+
+    # WebSocket relay + Blossom upload
+    location ~ ^(/|/upload)$ {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        # Large uploads through Blossom
+        client_max_body_size 64m;
+        proxy_read_timeout 3600s;
+    }
+
+    # Blossom names a blob by its hash.
+    location ~ ^/(pin/[0-9a-f]{64}|[0-9a-f]{64}(\.[a-z0-9]+)?)$ {
+        proxy_pass http://127.0.0.1:3000;
+        client_max_body_size 64m;
+    }
+
+    location / { return 404; }
+}
+
+# ------------------------------------------------- CONNECTED DOMAINS
+# The connected domains point their A record here and only serve NIP-05.
+# Nginx needs a default TLS server that answers for unknown names. On-demand
+# certificates: this default server uses one certificate, so it only covers
+# names in it. For on-demand TLS per connected domain, use a wildcard over
+# DNS-01 (ssl_certificate with $ssl_server_name is not supported), or let
+# connected domains serve NIP-05 from their own website, relaying the path to
+# https://SITE_HOST/nip05/<domain> - the recommended path anyway.
+server {
+    listen 443 ssl default_server;
+    listen [::]:443 ssl default_server;
+    server_name _;
+
+    ssl_certificate     /etc/letsencrypt/live/mail.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/mail.example.com/privkey.pem;
+
+    location /.well-known/nostr.json {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_set_header Host $host;
+    }
+    # Temporary, so browsers drop it once the domain serves NIP-05 itself.
+    location / { return 302 https://mail.example.com/; }
+}
