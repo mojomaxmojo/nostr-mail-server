@@ -103,6 +103,9 @@ services:
         ipv4_address: 192.0.2.254
 
 networks:
+  # podman-compose does not create the implicit "default" network when a
+  # top-level networks block exists, so declare it explicitly.
+  default: {}
   resolver:
     ipam:
       config:
