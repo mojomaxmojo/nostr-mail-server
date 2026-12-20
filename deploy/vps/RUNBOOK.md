@@ -211,6 +211,20 @@ curl -s -H "Authorization: Bearer $TOKEN" \
 
 Token braucht **Zone:Zone:Read + Zone:DNS:Edit** (Centmin empfiehlt „all zones“),
 und `CF_Zone_ID`/`SAVED_CF_Zone_ID` darf nicht auf eine falsche Zone zeigen.
+`check_cfapi` prüft nur `/user/tokens/verify` (Token gültig/aktiv), **nicht** die
+DNS-Schreibrechte — der Beweis ist die `permissions`-Liste der Zonen-Antwort:
+
+```sh
+set -a; . /etc/centminmod/custom_config.inc; set +a   # je nach Stand: acmetool-config.ini
+ZONE=$(curl -s -H "Authorization: Bearer $CF_Token" \
+  "https://api.cloudflare.com/client/v4/zones?name=imap.li" | jq -r '.result[0].id')
+curl -s -H "Authorization: Bearer $CF_Token" \
+  "https://api.cloudflare.com/client/v4/zones/$ZONE" | jq -r '.result.permissions[]' | grep dns
+# erwartet: #dns_records:write — fehlt es (nur #dns_records:read), scheitert
+# acme.sh mit "Add txt record error" / code 10000 Authentication error.
+# Fix: Token in Cloudflare bearbeiten (… → Edit): Zone:Read + DNS:Edit; der
+# Token-Wert bleibt gleich, ini/account.conf müssen nicht geändert werden.
+```
 Nach Korrektur: `rm -rf /root/.acme.sh/nostr.imap.li_ecc /root/.acme.sh/nostr.imap.li`
 (dort steht `Le_Webroot='dns_cf'`, sonst bleibt die DNS-01-Methode auch bei
 Webroot-Nutzung aktiv), dann neu ausstellen.
