@@ -101,12 +101,21 @@ services:
       resolver:
         # Rspamd and the server name their resolver by address.
         ipv4_address: 192.0.2.254
+      # Needed for recursion: the resolver network is internal and has no
+      # default route, so Unbound reaches the root servers over this one.
+      default: {}
 
 networks:
   # podman-compose does not create the implicit "default" network when a
   # top-level networks block exists, so declare it explicitly.
   default: {}
+  # Internal on purpose: the server is also on "default", and two default
+  # routes (192.0.2.1 and 10.89.2.1) made egress flaky — traffic that picked
+  # the resolver network's gateway was dropped by the host firewall. With an
+  # internal network only "default" installs a default route. Containers on it
+  # still talk to each other (the server reaches Unbound at 192.0.2.254).
   resolver:
+    internal: true
     ipam:
       config:
         - subnet: 192.0.2.0/24
