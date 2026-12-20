@@ -74,7 +74,7 @@ während der Einrichtung weiter dort ankommt. Erst im letzten Schritt des
 | `imap.li` | A | `194.127.179.3` ✓ | bleibt |
 | `imap.li` | AAAA | keins ✓ | keins (der Server lehnt AAAA ab) |
 | `nostr.imap.li` | A | `194.127.179.3` ✓ | bleibt (kein AAAA) |
-| `spf.imap.li` | TXT | – | **`"v=spf1 ip4:194.127.179.3 -all"`** (neu, `SPF_INCLUDE`) |
+| `spf.imap.li` | TXT | – | **`"v=spf1 ip4:194.127.179.3 -all"`** (neu, `SPF_INCLUDE`; nur TXT, kein A/AAAA, kein MX, kein Vhost, kein Zertifikat — wird nur per DNS abgefragt) |
 | `imap.li` | TXT | `"v=spf1 mx -all"` | **`"v=spf1 mx include:spf.imap.li -all"`** (genau eine SPF-Zeile; das `aa-verify=…` bleibt als eigene TXT-Zeile bestehen) |
 | `imap.li` | MX | `10 mail.unbox.at.` | bleibt bis zum Cutover (Schritt 10 im Runbook), dann `10 imap.li.` |
 | `_dmarc.imap.li` | TXT | – | optional `"v=DMARC1; p=none"` |

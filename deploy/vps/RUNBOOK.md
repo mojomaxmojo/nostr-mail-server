@@ -101,7 +101,7 @@ In Cloudflare (alle Einträge **DNS only / graue Wolke**):
 
 | Eintrag | Aktion |
 |---------|--------|
-| `spf.imap.li` TXT | **neu:** `v=spf1 ip4:194.127.179.3 -all` |
+| `spf.imap.li` TXT | **neu:** `v=spf1 ip4:194.127.179.3 -all` — **nur** eine TXT-Zeile: kein A/AAAA, kein MX, kein Proxy, **kein Zertifikat, kein Nginx-Vhost** (der Name wird nur per DNS abgefragt) |
 | `imap.li` TXT (SPF) | ändern auf: `v=spf1 mx include:spf.imap.li -all` (genau **eine** SPF-Zeile; `aa-verify=…` bleibt separate TXT-Zeile) |
 | `imap.li` MX | **nicht ändern** (bleibt `10 mail.unbox.at.`) |
 | `imap.li` A / `nostr.imap.li` A | bleiben `194.127.179.3`, kein AAAA, Proxy aus (grau) |
