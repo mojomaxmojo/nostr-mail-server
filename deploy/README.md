@@ -20,6 +20,8 @@ The connected domains point their A record at `PUBLIC_IPV4`, this machine. For a
 
 ## Setup
 
+On a machine that runs Nginx (e.g. Centmin Mod) on ports 80/443 and Podman instead of Docker, use [`vps/`](vps/README.md) instead of this Compose setup: Nginx serves the static site and proxies the API, and there is no Caddy container.
+
 1. Point an A record for `SITE_HOST` at the machine, and `nostr.SITE_HOST` too, with an A record or a CNAME to `SITE_HOST`. Open ports 25, 80 and 443. Outbound port 25 has to be open too.
 2. Copy the repository to the machine, then:
 

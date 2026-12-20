@@ -6,3 +6,5 @@ coverage/
 .astro/
 deploy/compose.override.yml
 deploy/sites/
+deploy/vps/.env
+deploy/vps/tls/

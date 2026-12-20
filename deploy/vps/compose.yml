@@ -1,0 +1,113 @@
+# Podman Compose for the VPS (AlmaLinux + Centmin Mod Nginx + Podman).
+#
+# Nginx on the host keeps ports 80/443 and serves the built static site; it
+# proxies the API (/account, /domains/*, /members/*, /admin/*,
+# /.well-known/nostr.json, /nip05/*, /healthz) and the relay/Blossom host to the
+# server container on 127.0.0.1:3100. So there is no Caddy and no "web"
+# service here. See README.md in this directory.
+name: nostrmail
+
+services:
+  postgres:
+    image: docker.io/library/postgres:18-alpine
+    container_name: nostrmail-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: nostrmail
+      POSTGRES_USER: nostrmail
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nostrmail -d nostrmail"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - postgres:/var/lib/postgresql
+
+  server:
+    build: ../../server
+    container_name: nostrmail-server
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://nostrmail:${POSTGRES_PASSWORD}@postgres:5432/nostrmail
+      MX_HOST: ${SITE_HOST}
+      SPF_INCLUDE: ${SITE_HOST}
+      PUBLIC_IPV4: ${PUBLIC_IPV4}
+      ADMIN_PUBKEYS: ${ADMIN_PUBKEYS:-}
+      PORT: 3000
+      SMTP_PORT: 2525
+      # Written by sync-tls.sh from the Nginx certificate (acme.sh), readable by
+      # uid 10001 which the image runs as.
+      TLS_CERT_FILE: /tls/fullchain.pem
+      TLS_KEY_FILE: /tls/key.pem
+      RSPAMD_URL: http://rspamd:11333
+      INBOUND_NOTIFICATION_URL: ${INBOUND_NOTIFICATION_URL:-}
+      INBOUND_NOTIFICATION_TOKEN: ${INBOUND_NOTIFICATION_TOKEN:-}
+      # Unbound on its fixed address first; Podman's own resolver listens on the
+      # gateway of the resolver network (192.0.2.0/24 -> 192.0.2.1), not on
+      # Docker's 127.0.0.11, as the fallback while Unbound does not answer.
+      DNS_SERVERS: 192.0.2.254,192.0.2.1
+    ports:
+      # API, relay and Blossom for host Nginx only.
+      - "127.0.0.1:3100:3000"
+      # SMTP on the public IPv4 only, so the host's Postfix keeps 127.0.0.1:25.
+      - "${PUBLIC_IPV4}:25:2525"
+    volumes:
+      - ./tls:/tls:ro
+    networks:
+      - default
+      - resolver
+
+  rspamd:
+    image: docker.io/rspamd/rspamd:4.3.1
+    container_name: nostrmail-rspamd
+    restart: unless-stopped
+    depends_on:
+      - redis
+      - unbound
+    volumes:
+      - ../rspamd:/etc/rspamd/local.d:ro
+      - rspamd-data:/var/lib/rspamd
+    networks:
+      - default
+      - resolver
+      - redis
+
+  redis:
+    image: docker.io/library/redis:8.10.3-alpine
+    container_name: nostrmail-redis
+    restart: unless-stopped
+    # Bayes survives a restart. Past the cap, the keys closest to expiring go first.
+    command: redis-server --save 60 1 --loglevel warning --maxmemory 256mb --maxmemory-policy volatile-ttl
+    volumes:
+      - redis-data:/data
+    networks:
+      # Without a password, Redis is reachable from Rspamd alone.
+      - redis
+
+  unbound:
+    image: docker.io/alpinelinux/unbound:latest
+    container_name: nostrmail-unbound
+    restart: unless-stopped
+    volumes:
+      - ../unbound.conf:/etc/unbound/unbound.conf:ro
+    networks:
+      resolver:
+        # Rspamd and the server name their resolver by address.
+        ipv4_address: 192.0.2.254
+
+networks:
+  resolver:
+    ipam:
+      config:
+        - subnet: 192.0.2.0/24
+  redis:
+    internal: true
+
+volumes:
+  postgres:
+  rspamd-data:
+  redis-data:
