@@ -62,6 +62,11 @@ weder für die Website noch sauber für STARTTLS — siehe Schritt 3.
 
 ## 1. DNS bei Cloudflare anpassen („DNS only", graue Wolke)
 
+Liegt die Zone stattdessen bei **Hurricane Electric (`dns.he.net`)**, dieselben
+Records dort anlegen; HE hat keine API für TXT, also Zertifikate nur per
+HTTP-01/Webroot ausstellen (kein `--dns dns_cf`), siehe [RUNBOOK.md](RUNBOOK.md)
+Schritt 3/4.
+
 Cloudflare darf **nicht** proxied sein (orange Wolke), sonst zeigen A-Records auf
 Cloudflare-IPs und SMTP/WebSocket/Cert-Checks brechen.
 

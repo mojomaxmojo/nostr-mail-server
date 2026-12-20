@@ -131,6 +131,19 @@ dig +short -x 194.127.179.3       # -> imap.li.
 - PTR = `imap.li`. (Kann beim Provider etwas dauern; spätestens vor Schritt 9
   muss er stehen, sonst bleibt der PTR-Check im Admin-Panel rot.)
 
+### Wenn DNS bei Hurricane Electric (`dns.he.net`) liegt
+
+HE hat keine API für TXT-Records (nur DDNS für A/AAAA), also **kein DNS-01** —
+Zertifikate dann ausschließlich per HTTP-01/Webroot ausstellen (Schritt 4),
+dazu vorher `/root/.acme.sh/<domain>_ecc` löschen, damit
+`Le_Webroot='dns_cf'` nicht kleben bleibt. Bei einem Nameserver-Wechsel die
+Records aus der Tabelle **vorher** bei HE anlegen (besonders MX und
+`spf.imap.li`), sonst bricht Mail während der Umstellung. `spf.imap.li`
+braucht nur TXT, kein A/AAAA. `www.imap.li` nur anlegen, wenn `-d www.imap.li`
+im Zertifikat gebraucht wird (dann A-Record + Port-80-Vhost für www). Alte
+Records vorher exportieren, z. B. über die Cloudflare-API:
+`curl -s -H "Authorization: Bearer $CF_Token" "https://api.cloudflare.com/client/v4/zones/$ZONE/dns_records?per_page=100" | jq -r '.result[] | "\(.type) \(.name) \(.content)"'`.
+
 ---
 
 ## Schritt 4 — TLS-Zertifikate ausstellen (Fullchain) und für den Container bereitstellen
