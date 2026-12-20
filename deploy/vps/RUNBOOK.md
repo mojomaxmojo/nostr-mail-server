@@ -158,7 +158,7 @@ Nur nötig, wenn Schritt 1 selbstsigniert/ohne Kette gezeigt hat; sonst nur
 /root/.acme.sh/acme.sh --install-cert -d imap.li \
   --fullchain-file /usr/local/nginx/conf/ssl/imap.li/imap.li.crt \
   --key-file       /usr/local/nginx/conf/ssl/imap.li/imap.li.key \
-  --reloadcmd      "$V/sync-tls.sh && /usr/local/sbin/nginx -s reload"
+  --reloadcmd      "bash $V/sync-tls.sh && /usr/local/sbin/nginx -s reload"
 
 # Zertifikat nostr.imap.li
 /root/.acme.sh/acme.sh --issue -d nostr.imap.li \
@@ -169,7 +169,7 @@ Nur nötig, wenn Schritt 1 selbstsigniert/ohne Kette gezeigt hat; sonst nur
   --reloadcmd      "/usr/local/sbin/nginx -s reload"
 
 # Zertifikat für den Container (STARTTLS) bereitstellen
-$V/sync-tls.sh
+bash $V/sync-tls.sh
 ```
 
 Falls acme.sh meckert, das Zertifikat sei noch gültig: `--issue … --force`
@@ -269,7 +269,7 @@ Das Skript sichert die bestehenden `imap.li.ssl.conf` und
 und rollt bei Fehler automatisch zurück.
 
 ```sh
-$V/install-nginx.sh
+bash $V/install-nginx.sh
 ```
 
 Prüfung:
@@ -358,7 +358,7 @@ echo | openssl s_client -connect imap.li:25 -starttls smtp -servername imap.li 2
 ## Schritt 7 — Website bauen und ausliefern
 
 ```sh
-$V/deploy.sh
+bash $V/deploy.sh
 ```
 
 (`deploy.sh` baut `web/` mit dem Host-Node, rsynct nach
@@ -417,7 +417,7 @@ curl -fsS https://imap.li/healthz; echo
 - `podman-restart.service` = `enabled`; nach `podman restart` antwortet
   `/healthz` innerhalb ~10 s wieder mit `ok`, Postgres wieder `healthy`.
 - Optional Backups (wenn gewünscht): `dnf install -y epel-release && dnf install -y age`,
-  `BACKUP_RECIPIENT` in `.env` setzen, `$V/backup.sh > /tmp/test.age`, Größe > 0,
+  `BACKUP_RECIPIENT` in `.env` setzen, `bash $V/backup.sh > /tmp/test.age`, Größe > 0,
   und auf der Backup-Maschine `deploy/pull-backup.sh` wie in `deploy/README.md`.
 
 ---
@@ -520,8 +520,8 @@ Admin-Panel können bleiben.
 
 ## Danach
 
-- **Updates**: `cd $REPO && git pull && $V/deploy.sh`. Nginx-Änderungen nach
-  `$V/nginx/` einmalig mit `$V/install-nginx.sh` einspielen.
+- **Updates**: `cd $REPO && git pull && bash $V/deploy.sh`. Nginx-Änderungen nach
+  `$V/nginx/` einmalig mit `bash $V/install-nginx.sh` einspielen.
 - **Weitere Domains verbinden**: Im Admin-Panel verbinden, MX auf `imap.li`,
   SPF `v=spf1 include:spf.imap.li -all`, DKIM aus der Domain-Seite. Wegen der
   Nginx-On-Demand-Lücke: NIP-05 auf `owner` stellen und in der Website der

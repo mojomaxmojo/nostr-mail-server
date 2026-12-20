@@ -143,7 +143,7 @@ ZeroSSL) oder nur ein Zertifikat ohne Kette zeigt, neu ausstellen (acme.sh
 /root/.acme.sh/acme.sh --install-cert -d imap.li \
   --fullchain-file /usr/local/nginx/conf/ssl/imap.li/imap.li.crt \
   --key-file       /usr/local/nginx/conf/ssl/imap.li/imap.li.key \
-  --reloadcmd "/opt/nostr-mail/deploy/vps/sync-tls.sh && /usr/local/sbin/nginx -s reload"
+  --reloadcmd "bash /opt/nostr-mail/deploy/vps/sync-tls.sh && /usr/local/sbin/nginx -s reload"
 
 # Cert für den Relay-/Blossom-Host
 /root/.acme.sh/acme.sh --issue -d nostr.imap.li \
@@ -169,7 +169,7 @@ Die bestehenden Dateien `imap.li.ssl.conf` und `nostr.imap.li.ssl.conf` werden
 gesichert und ersetzt; bei `nginx -t`-Fehler wird automatisch zurückgerollt.
 
 ```sh
-/opt/nostr-mail/deploy/vps/install-nginx.sh
+bash /opt/nostr-mail/deploy/vps/install-nginx.sh
 ```
 
 Das Skript prüft `nginx -t`, lädt neu und nennt dir das Backup-Verzeichnis
@@ -182,7 +182,7 @@ Das Skript prüft `nginx -t`, lädt neu und nennt dir das Backup-Verzeichnis
 ## 5. Bauen und starten
 
 ```sh
-/opt/nostr-mail/deploy/vps/deploy.sh
+bash /opt/nostr-mail/deploy/vps/deploy.sh
 ```
 
 Das Skript:
@@ -265,9 +265,9 @@ auf diesem Server anlegen und dort `/.well-known/nostr.json` wie im
   startet alle Container mit Restart-Policy nach einem Neustart (aktuell
   disabled). Alternativ Quadlet-Units generieren.
 - **Logs**: `podman logs -f nostrmail-server` (bzw. `rspamd`, `postgres`, …).
-- **Update**: `cd /opt/nostr-mail && git pull && deploy/vps/deploy.sh`.
+- **Update**: `cd /opt/nostr-mail && git pull && bash deploy/vps/deploy.sh`.
   Webserver-Änderungen nach `deploy/vps/nginx/` einmalig mit
-  `deploy/vps/install-nginx.sh` einspielen.
+  `bash deploy/vps/install-nginx.sh` einspielen.
 - **Nginx-Konfig geändert**: `nginx -t && nginx -s reload`.
 - **Firewall (CSF)**: `TCP_IN` enthält bereits 25, 80, 443; `TCP_OUT` erlaubt
   ausgehend 25 (getestet). `csf -l` zur Kontrolle.

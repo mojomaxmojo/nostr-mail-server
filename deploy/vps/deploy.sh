@@ -38,7 +38,7 @@ fi
 # The server container needs the certificate to start (STARTTLS).
 if [ ! -f "$here/tls/fullchain.pem" ] || [ ! -f "$here/tls/key.pem" ]; then
   echo "==> no certificate in $here/tls yet, syncing it from Nginx"
-  "$here/sync-tls.sh"
+  bash "$here/sync-tls.sh"
 fi
 
 echo "==> building the website (host Node $(node --version))"
