@@ -1,5 +1,8 @@
 # Deployment auf dem VPS (imap.li) — Centmin Mod Nginx + Podman
 
+> **Inbetriebnahme Schritt für Schritt:** [RUNBOOK.md](RUNBOOK.md) (10 Schritte,
+> mit Prüfung nach jedem Schritt, MX-Cutover ganz am Ende).
+
 Diese Variante ersetzt die Upstream-Deployment-Dateien (`deploy/compose.yml` und
 `deploy/Caddyfile`) für einen Server, auf dem **Nginx bereits läuft** und
 **Podman** statt Docker installiert ist:
@@ -62,28 +65,38 @@ weder für die Website noch sauber für STARTTLS — siehe Schritt 3.
 Cloudflare darf **nicht** proxied sein (orange Wolke), sonst zeigen A-Records auf
 Cloudflare-IPs und SMTP/WebSocket/Cert-Checks brechen.
 
+Der MX von `imap.li` bleibt **zunächst** `10 mail.unbox.at.`, damit Mail
+während der Einrichtung weiter dort ankommt. Erst im letzten Schritt des
+[Runbooks](RUNBOOK.md) wird er auf `10 imap.li.` umgestellt.
+
 | Name | Typ | Alter Wert | Neuer Wert |
 |------|-----|-----------|------------|
 | `imap.li` | A | `194.127.179.3` ✓ | bleibt |
 | `imap.li` | AAAA | keins ✓ | keins (der Server lehnt AAAA ab) |
 | `nostr.imap.li` | A | `194.127.179.3` ✓ | bleibt (kein AAAA) |
-| `imap.li` | MX | `10 mail.unbox.at.` | **`10 imap.li.`** |
-| `imap.li` | TXT | `"v=spf1 mx -all"` | **`"v=spf1 ip4:194.127.179.3 -all"`** (das `aa-verify=…` bleibt als eigene TXT-Zeile bestehen) |
+| `spf.imap.li` | TXT | – | **`"v=spf1 ip4:194.127.179.3 -all"`** (neu, `SPF_INCLUDE`) |
+| `imap.li` | TXT | `"v=spf1 mx -all"` | **`"v=spf1 mx include:spf.imap.li -all"`** (genau eine SPF-Zeile; das `aa-verify=…` bleibt als eigene TXT-Zeile bestehen) |
+| `imap.li` | MX | `10 mail.unbox.at.` | bleibt bis zum Cutover (Schritt 10 im Runbook), dann `10 imap.li.` |
 | `_dmarc.imap.li` | TXT | – | optional `"v=DMARC1; p=none"` |
 | PTR `194.127.179.3` | PTR | leer | **`imap.li`** — beim Hosting-Provider setzen (nicht Cloudflare!) |
 
-Der MX-Wechsel bedeutet: Mail an `*@imap.li` kommt ab jetzt bei diesem Server
-an. Der Server kennt nur im Admin-Panel verbundene Domains/Adressen; bis dahin
-werden unbekannte Empfänger abgewiesen. Falls `imap.li` weiter bei
-`mail.unbox.at` liegen soll, darfst du die Domain `imap.li` nicht als
-Mail-Domain verbinden (Schritt 7) — für `SITE_HOST`/SPF/PTR ist das egal.
+`SPF_INCLUDE=spf.imap.li` ist bewusst nicht `imap.li` selbst: Der Server
+erwartet für jede verbundene Domain eine SPF mit `include:<SPF_INCLUDE>`. Da
+`imap.li` hier selbst verbundene Domain ist, wäre `include:imap.li` in der
+eigenen SPF ein SPF-Loop. `spf.imap.li` autorisiert die IP, und alle Domains
+inklusive `imap.li` inkludieren diese eine Zeile.
+
+Der SPF-Check des Servers (Admin-Seite → Server) prüft, dass die SPF von
+`SPF_INCLUDE` (= `spf.imap.li`) die IP `194.127.179.3` autorisiert — das
+erfüllt `v=spf1 ip4:194.127.179.3 -all`. Das `mx` in der SPF von `imap.li`
+hält während der Übergangszeit `mail.unbox.at` legitimated; nach dem Cutover
+kann die Zeile auf `"v=spf1 include:spf.imap.li -all"` verschärft werden.
 
 `nostrmail._domainkey.imap.li` (DKIM) erzeugt der Server beim Verbinden der
 Domain; der Wert kommt aus dem Admin-Panel.
 
-Der SPF-Check des Servers (Admin-Seite → Server) prüft, dass die SPF von
-`SPF_INCLUDE=imap.li` die IP `194.127.179.3` autorisiert — das erfüllt
-`v=spf1 ip4:194.127.179.3 -all`.
+Die genaue Reihenfolge mit Prüfungen nach jedem Schritt steht im
+[RUNBOOK.md](RUNBOOK.md) (10 Schritte).
 
 ## 2. Repo auf den VPS bringen und `.env` anlegen
 
@@ -226,8 +239,9 @@ Troubleshooting:
    A `nostr.imap.li` sollten `ok` sein.
 3. Tab **Domains** → `imap.li` verbinden (`PUT /domains/imap.li`).
 4. Tab **DNS** der Domain: `nostrmail._domainkey.imap.li` (DKIM) anlegen, MX
-   `10 imap.li` und SPF `v=spf1 include:imap.li ~all` (oder die oben genannte
-   Variante; der Check akzeptiert jedes SPF mit `include:imap.li`) setzen,
+   `10 imap.li` (erst im Cutover, siehe Runbook) und SPF
+   `v=spf1 include:spf.imap.li ~all` (oder die oben genannte Übergangsvariante;
+   der Check akzeptiert jedes SPF mit `include:spf.imap.li`) setzen,
    optional `_dmarc.imap.li`. Dann **Check** drücken.
 5. NIP-05 der Domain: `nip05: server` (Standard) — dann liefert `imap.li` selbst
    `/.well-known/nostr.json` aus.

@@ -18,7 +18,12 @@ set +a
 
 : "${SITE_HOST:?SITE_HOST missing in .env}"
 : "${PUBLIC_IPV4:?PUBLIC_IPV4 missing in .env}"
+: "${SPF_INCLUDE:?SPF_INCLUDE missing in .env}"
 : "${POSTGRES_PASSWORD:?POSTGRES_PASSWORD missing in .env}"
+if [ "$SPF_INCLUDE" = "$SITE_HOST" ]; then
+  echo "SPF_INCLUDE must not equal SITE_HOST ($SITE_HOST): its SPF would include itself" >&2
+  exit 1
+fi
 if [ "$SITE_HOST" != "imap.li" ]; then
   echo "note: the Nginx vhosts in nginx/ are written for imap.li; SITE_HOST is $SITE_HOST" >&2
 fi

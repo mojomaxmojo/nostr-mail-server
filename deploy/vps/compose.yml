@@ -34,7 +34,10 @@ services:
     environment:
       DATABASE_URL: postgres://nostrmail:${POSTGRES_PASSWORD}@postgres:5432/nostrmail
       MX_HOST: ${SITE_HOST}
-      SPF_INCLUDE: ${SITE_HOST}
+      # Not SITE_HOST itself: imap.li is also a connected domain, and its SPF
+      # must include the same name (the admin check expects include:<SPF_INCLUDE>),
+      # which would loop. spf.imap.li carries "v=spf1 ip4:<PUBLIC_IPV4> -all".
+      SPF_INCLUDE: ${SPF_INCLUDE}
       PUBLIC_IPV4: ${PUBLIC_IPV4}
       ADMIN_PUBKEYS: ${ADMIN_PUBKEYS:-}
       PORT: 3000
