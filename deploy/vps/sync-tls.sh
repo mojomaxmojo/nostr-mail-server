@@ -1,18 +1,24 @@
 #!/bin/bash
-# Copies the Nginx TLS certificate (fullchain + key, issued by acme.sh) into
-# deploy/vps/tls/ so the server container can read it for SMTP STARTTLS.
+# Copies the Nginx TLS certificate (fullchain + key, managed by Centmin Mod's
+# acmetool) into deploy/vps/tls/ so the server container can read it for SMTP
+# STARTTLS.
+#
+# Centmin Mod writes the Let's Encrypt files as <domain>-acme-ecc.cer (fullchain)
+# and <domain>-acme-ecc.key; the <domain>.crt/<domain>.key next to them are the
+# self-signed defaults and must not be used. Our vhosts in nginx/ point to the
+# -acme-ecc files.
 #
 # The server image runs as uid 10001 and reads TLS_CERT_FILE=/tls/fullchain.pem
 # and TLS_KEY_FILE=/tls/key.pem (see compose.yml). The files stay owned by
 # 10001 with mode 600; the server re-reads them every hour, so a renewal
-# applies without a restart. Run as root; also used as acme.sh --reloadcmd.
+# applies without a restart. Run as root (e.g. from cron, see RUNBOOK.md).
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 src_dir="${TLS_SRC_DIR:-/usr/local/nginx/conf/ssl/imap.li}"
-src_crt="${TLS_SRC_CRT:-$src_dir/imap.li.crt}"
-src_key="${TLS_SRC_KEY:-$src_dir/imap.li.key}"
+src_crt="${TLS_SRC_CRT:-$src_dir/imap.li-acme-ecc.cer}"
+src_key="${TLS_SRC_KEY:-$src_dir/imap.li-acme-ecc.key}"
 uid="${TLS_UID:-10001}"
 
 if [ ! -r "$src_crt" ]; then

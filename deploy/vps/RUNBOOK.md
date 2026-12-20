@@ -148,34 +148,61 @@ Records vorher exportieren, z. B. über die Cloudflare-API:
 
 ---
 
-## Schritt 4 — TLS-Zertifikate ausstellen (Fullchain) und für den Container bereitstellen
+## Schritt 4 — TLS-Zertifikate (Centmin Mod verwaltet sie) und Container-Cert
 
-Nur nötig, wenn Schritt 1 selbstsigniert/ohne Kette gezeigt hat; sonst nur
-`sync-tls.sh` und prüfen.
+Centmin Mod legt die Let's-Encrypt-Dateien selbst ab — **nicht** manuell auf
+`imap.li.crt`/`.key` schreiben (das sind die selbstsignierten Defaults):
 
-```sh
-# Zertifikat imap.li
-/root/.acme.sh/acme.sh --issue -d imap.li \
-  -w /home/nginx/domains/imap.li/public --keylength ec-256
-/root/.acme.sh/acme.sh --install-cert -d imap.li \
-  --fullchain-file /usr/local/nginx/conf/ssl/imap.li/imap.li.crt \
-  --key-file       /usr/local/nginx/conf/ssl/imap.li/imap.li.key \
-  --reloadcmd      "bash $V/sync-tls.sh && /usr/local/sbin/nginx -s reload"
-
-# Zertifikat nostr.imap.li
-/root/.acme.sh/acme.sh --issue -d nostr.imap.li \
-  -w /home/nginx/domains/nostr.imap.li/public --keylength ec-256
-/root/.acme.sh/acme.sh --install-cert -d nostr.imap.li \
-  --fullchain-file /usr/local/nginx/conf/ssl/nostr.imap.li/nostr.imap.li.crt \
-  --key-file       /usr/local/nginx/conf/ssl/nostr.imap.li/nostr.imap.li.key \
-  --reloadcmd      "/usr/local/sbin/nginx -s reload"
-
-# Zertifikat für den Container (STARTTLS) bereitstellen
-bash $V/sync-tls.sh
+```
+/usr/local/nginx/conf/ssl/imap.li/imap.li-acme-ecc.cer          (Fullchain)
+/usr/local/nginx/conf/ssl/imap.li/imap.li-acme-ecc.key
+/usr/local/nginx/conf/ssl/nostr.imap.li/nostr.imap.li-acme-ecc.cer
+/usr/local/nginx/conf/ssl/nostr.imap.li/nostr.imap.li-acme-ecc.key
 ```
 
-Falls acme.sh meckert, das Zertifikat sei noch gültig: `--issue … --force`
-ergänzen (nur wenn Schritt 1 kein echtes CA-Zertifikat gezeigt hat).
+Unsere Vhosts in `nginx/` zeigen auf diese Dateien. Prüfen:
+
+```sh
+for f in /usr/local/nginx/conf/ssl/imap.li/imap.li-acme-ecc.cer \
+         /usr/local/nginx/conf/ssl/nostr.imap.li/nostr.imap.li-acme-ecc.cer; do
+  echo "== $f"
+  openssl x509 -in "$f" -noout -subject -issuer -dates
+  echo "Kette: $(grep -c 'BEGIN CERTIFICATE' "$f") Zertifikate"
+done
+```
+
+Erwartung: `issuer=Let's Encrypt` (ISRG), Kette ≥ 2. Fehlen sie oder sind sie
+selbstsigniert (z. B. `imap.li` als Issuer): in Centmin Mod per acmetool
+ausstellen (`centmin` → acmetool) — die Cloudflare-Zugangsdaten stehen in
+`/etc/centminmod/custom_config.inc`. Direkt geht auch:
+
+```sh
+export CF_Token="$(sed -n "s/^CF_Token=['\"]\(.*\)['\"]$/\1/p" /etc/centminmod/custom_config.inc)"
+export CF_Account_ID='5ac05b7a32f948c9517a6388fc9737d0'
+unset CF_Zone_ID CF_Key CF_Email
+
+/root/.acme.sh/acme.sh --dns dns_cf --issue -d imap.li -d www.imap.li \
+  --keylength ec-384 --preferred-chain "ISRG" --force
+/root/.acme.sh/acme.sh --install-cert -d imap.li \
+  --fullchain-file /usr/local/nginx/conf/ssl/imap.li/imap.li-acme-ecc.cer \
+  --key-file       /usr/local/nginx/conf/ssl/imap.li/imap.li-acme-ecc.key \
+  --reloadcmd      "bash $V/sync-tls.sh && /usr/local/sbin/nginx -s reload"
+
+/root/.acme.sh/acme.sh --dns dns_cf --issue -d nostr.imap.li \
+  --keylength ec-384 --preferred-chain "ISRG" --force
+/root/.acme.sh/acme.sh --install-cert -d nostr.imap.li \
+  --fullchain-file /usr/local/nginx/conf/ssl/nostr.imap.li/nostr.imap.li-acme-ecc.cer \
+  --key-file       /usr/local/nginx/conf/ssl/nostr.imap.li/nostr.imap.li-acme-ecc.key \
+  --reloadcmd      "/usr/local/sbin/nginx -s reload"
+```
+
+Danach das Zertifikat für den Container (STARTTLS) bereitstellen und stündlich
+synchronisieren lassen:
+
+```sh
+bash $V/sync-tls.sh
+( crontab -l 2>/dev/null | grep -v sync-tls.sh; echo "17 * * * * /bin/bash $V/sync-tls.sh >/dev/null 2>&1" ) | crontab -
+```
 
 ### Wenn `--dns dns_cf` scheitert („Add TXT record error“)
 

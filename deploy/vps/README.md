@@ -38,11 +38,11 @@ beim Verbinden im Admin-Panel `nip05: owner` wählen und in der Website der Doma
 
 ```sh
 # Zertifikate: echtes LE/ZeroSSL-Zertifikat mit Kette oder selbstsigniert?
-openssl x509 -in /usr/local/nginx/conf/ssl/imap.li/imap.li.crt -noout \
+openssl x509 -in /usr/local/nginx/conf/ssl/imap.li/imap.li-acme-ecc.cer -noout \
   -subject -issuer -dates
-openssl x509 -in /usr/local/nginx/conf/ssl/nostr.imap.li/nostr.imap.li.crt -noout \
+openssl x509 -in /usr/local/nginx/conf/ssl/nostr.imap.li/nostr.imap.li-acme-ecc.cer -noout \
   -subject -issuer -dates
-grep -c 'BEGIN CERTIFICATE' /usr/local/nginx/conf/ssl/imap.li/imap.li.crt
+grep -c 'BEGIN CERTIFICATE' /usr/local/nginx/conf/ssl/imap.li/imap.li-acme-ecc.cer
 
 # Freie Ports: 3000 belegt (next-server), 3100 und öffentliches 25 frei?
 ss -lntp | grep -E ':(3000|3100|25) '
@@ -56,9 +56,10 @@ Erwartung aus deiner Bestandsaufnahme: Postfix lauscht nur auf `127.0.0.1:25`
 der Container bindet SMTP nur an `194.127.179.3:25`, damit es keinen Konflikt
 mit Postfix gibt. SELinux ist disabled → keine `:Z`-Mount-Labels nötig.
 
-Die vorhandenen Zertifikate sind mit 830 Bytes / 302-Byte-Key sehr klein und
-sehr wahrscheinlich selbstsigniert (oder ohne Zwischenzertifikat). Das reicht
-weder für die Website noch sauber für STARTTLS — siehe Schritt 3.
+Wichtig für die Zertifikate: Centmin Mod legt die LE-Dateien als
+`<domain>-acme-ecc.cer`/`.key` ab; die `<domain>.crt`/`.key` daneben sind die
+selbstsignierten Defaults (830 Bytes). Vhosts müssen auf die `-acme-ecc`-Dateien
+zeigen — siehe Schritt 3.
 
 ## 1. DNS bei Cloudflare anpassen („DNS only", graue Wolke)
 
@@ -128,44 +129,46 @@ POSTGRES_PASSWORD=<hex aus openssl rand>
 ADMIN_PUBKEYS=npub1...            # dein Admin-npub (kommagetrennt für mehrere)
 ```
 
-## 3. Zertifikate prüfen / mit acme.sh ausstellen
+## 3. Zertifikate (werden von Centmin Mod verwaltet)
 
-Nginx erwartet das **Fullchain** unter
-`/usr/local/nginx/conf/ssl/imap.li/imap.li.crt` und den Key unter `…/imap.li.key`
-(analog für `nostr.imap.li`). Der `sync-tls.sh`-Schritt kopiert genau diese
-Dateien später für den Container.
+Centmin Mods acmetool legt die Let's-Encrypt-Dateien selbst ab:
 
-Wenn die Prüfung aus Schritt 0 keinen echten Aussteller (Let's Encrypt /
-ZeroSSL) oder nur ein Zertifikat ohne Kette zeigt, neu ausstellen (acme.sh
-3.1.9 ist vorhanden, Cron läuft bereits; Webroot ist
-`/home/nginx/domains/imap.li/public`):
-
-```sh
-# Cert für die Website/STARTTLS
-/root/.acme.sh/acme.sh --issue -d imap.li \
-  -w /home/nginx/domains/imap.li/public --keylength ec-256
-/root/.acme.sh/acme.sh --install-cert -d imap.li \
-  --fullchain-file /usr/local/nginx/conf/ssl/imap.li/imap.li.crt \
-  --key-file       /usr/local/nginx/conf/ssl/imap.li/imap.li.key \
-  --reloadcmd "bash /opt/nostr-mail/deploy/vps/sync-tls.sh && /usr/local/sbin/nginx -s reload"
-
-# Cert für den Relay-/Blossom-Host
-/root/.acme.sh/acme.sh --issue -d nostr.imap.li \
-  -w /home/nginx/domains/nostr.imap.li/public --keylength ec-256
-/root/.acme.sh/acme.sh --install-cert -d nostr.imap.li \
-  --fullchain-file /usr/local/nginx/conf/ssl/nostr.imap.li/nostr.imap.li.crt \
-  --key-file       /usr/local/nginx/conf/ssl/nostr.imap.li/nostr.imap.li.key \
-  --reloadcmd "/usr/local/sbin/nginx -s reload"
+```
+/usr/local/nginx/conf/ssl/imap.li/imap.li-acme-ecc.cer            (Fullchain)
+/usr/local/nginx/conf/ssl/imap.li/imap.li-acme-ecc.key
+/usr/local/nginx/conf/ssl/nostr.imap.li/nostr.imap.li-acme-ecc.cer
+/usr/local/nginx/conf/ssl/nostr.imap.li/nostr.imap.li-acme-ecc.key
 ```
 
-(Die Webroot-Verzeichnisse existieren bereits. Pfad ggf. anpassen, falls dein
-Repo nicht unter `/opt/nostr-mail` liegt. Die HTTP-01-Challenge unter
-`/.well-known/acme-challenge/` servieren beide Vhosts aus dieser Konfiguration.)
+Die Dateien `imap.li.crt`/`imap.li.key` daneben sind die **selbstsignierten**
+Centmin-Defaults und dürfen nicht im Vhost stehen — unsere Vhosts in
+`nginx/` zeigen auf die `-acme-ecc`-Dateien. Darum nicht mit `--install-cert`
+auf die `.crt`/`.key`-Pfade schreiben; die Zertifikate werden von Centmin
+angelegt und erneuert.
 
-`sync-tls.sh` kopiert Fullchain + Key nach `deploy/vps/tls/` (Eigentümer uid
-10001, Modus 600), damit der Server-Container (läuft als uid 10001) sie für
-STARTTLS lesen kann. Bei jeder acme.sh-Erneuerung läuft es über `--reloadcmd`
-automatisch mit; der Server liest die Dateien zusätzlich stündlich neu.
+Prüfen:
+
+```sh
+for f in /usr/local/nginx/conf/ssl/imap.li/imap.li-acme-ecc.cer \
+         /usr/local/nginx/conf/ssl/nostr.imap.li/nostr.imap.li-acme-ecc.cer; do
+  echo "== $f"
+  openssl x509 -in "$f" -noout -subject -issuer -dates
+  echo "Kette: $(grep -c 'BEGIN CERTIFICATE' "$f") Zertifikate"
+done
+```
+
+Erwartung: `issuer=Let's Encrypt` (ISRG), Kette ≥ 2 (Fullchain), aktuelle
+Daten. Fehlen die Dateien oder sind sie selbstsigniert: in Centmin Mod per
+`acmetool` ausstellen (siehe [RUNBOOK.md](RUNBOOK.md) Schritt 4).
+
+`sync-tls.sh` kopiert Fullchain + Key nach `deploy/vps/tls/` (uid 10001, 600),
+damit der Server-Container sie für STARTTLS lesen kann. Centmins acmetool ruft
+es nicht von sich aus auf — dafür stündlich per Cron (der Server liest die
+Dateien zusätzlich stündlich neu, spätestens dann greift ein Renewal):
+
+```
+17 * * * * /bin/bash /opt/nostr-mail/deploy/vps/sync-tls.sh >/dev/null 2>&1
+```
 
 ## 4. Nginx-Vhosts installieren
 
@@ -182,6 +185,10 @@ Das Skript prüft `nginx -t`, lädt neu und nennt dir das Backup-Verzeichnis
 ```sh
 /usr/local/sbin/nginx -t
 ```
+
+Achtung: Erzeugt man den Vhost später in Centmin Mod neu (Menü), überschreibt
+es unsere Datei und zeigt wieder auf die selbstsignierten `.crt`/`.key` —
+dann einfach `bash deploy/vps/install-nginx.sh` erneut ausführen.
 
 ## 5. Bauen und starten
 
