@@ -34,6 +34,27 @@ beim Verbinden im Admin-Panel `nip05: owner` wählen und in der Website der Doma
 > Hinweis: Das Projekt ist ein SMTP↔Nostr-Mail-Gateway, kein IMAP-Server. Der
 > Domainname `imap.li` ist nur der Hostname dieses Dienstes.
 
+## Referenz: Pfade, Ports, Dateien (Ist-Stand auf dem VPS)
+
+| Was | Pfad / Wert |
+|-----|-------------|
+| Repo | `/opt/nostr-mail` (`git config core.fileMode false`, Skripte mit `bash …` aufrufen — das Repo speichert kein Exec-Bit) |
+| Projekt-Konfig | `/opt/nostr-mail/deploy/vps/.env` (Modus 600, nicht im Git) |
+| Compose | `/opt/nostr-mail/deploy/vps/compose.yml` (Projekt `nostrmail`) |
+| Container | `nostrmail-postgres`, `nostrmail-server`, `nostrmail-rspamd`, `nostrmail-redis`, `nostrmail-unbound` |
+| Website-Webroot | `/home/nginx/domains/imap.li/public` (Centmin Mod; `rsync --delete` beim Deploy) |
+| Nginx-Vhosts | `/usr/local/nginx/conf/conf.d/imap.li.ssl.conf` und `…/nostr.imap.li.ssl.conf`; Backups unter `/root/nostrmail-nginx-backup-*/` |
+| Nginx-Binary | `/usr/local/sbin/nginx` (Centmin `--sbin-path`, **nicht** `/usr/local/nginx/sbin/nginx`); `nginx -t`, `nginx -s reload` |
+| TLS-Zertifikate (Nginx) | Centmin-Mod-acmetool: `/usr/local/nginx/conf/ssl/imap.li/imap.li-acme-ecc.cer` + `.key`, analog `nostr.imap.li`; die `.crt`/`.key` daneben sind **selbstsigniert** und dürfen nicht im Vhost stehen |
+| Container-TLS (STARTTLS) | `/opt/nostr-mail/deploy/vps/tls/{fullchain.pem,key.pem}` (uid/gid 10001, Modus 600, Verzeichnis 700), geschrieben von `sync-tls.sh`; Cron `17 * * * *` |
+| CSF-Hook | `/etc/csf/csfpost.sh` (= `deploy/vps/csfpost.sh`) — stellt nach `csf -r` Podman-Regeln wieder her und erlaubt DNAT in FORWARD |
+| Host-Ports | 80/443 Nginx; `194.127.179.3:25` → Container 2525 (SMTP); `127.0.0.1:3100` → Container 3000 (API/Relay/Blossom); `127.0.0.1:25` Postfix (unverändert) |
+| Podman-Netze | `nostrmail_default` (10.89.2.0/24, einzige Default-Route), `nostrmail_resolver` (192.0.2.0/24, `internal`, Unbound `192.0.2.254`), `nostrmail_redis` (`internal`) |
+| Cloudflare-Zugang | `/etc/centminmod/custom_config.inc` (bei neueren Ständen `acmetool-config.ini`): `CF_DNSAPI_GLOBAL='y'`, `CF_Token`, `CF_Account_ID`; acme.sh speichert in `/root/.acme.sh/account.conf` |
+| Postgres-Daten | Podman-Volume `nostrmail_postgres` (bleibt bei `podman-compose down` erhalten; `down -v` löscht sie) |
+| DNS bei Cloudflare | A `imap.li`/`nostr.imap.li` = `194.127.179.3`, kein AAAA; `spf.imap.li` TXT `v=spf1 ip4:194.127.179.3 -all`; `imap.li` TXT SPF; MX `10 imap.li`; DKIM `nostrmail._domainkey.imap.li`; optional `_dmarc.imap.li` |
+| PTR | beim Hosting-Provider: `194.127.179.3` → `imap.li` (nicht Cloudflare) |
+
 ## 0. Ist-Zustand vorab prüfen (auf dem VPS)
 
 ```sh
@@ -321,3 +342,67 @@ auf diesem Server anlegen und dort `/.well-known/nostr.json` wie im
 - **Website-Root**: `rsync --delete` überschreibt alles in
   `/home/nginx/domains/imap.li/public` außer den Centmin-Default-Fehlerseiten;
   eigene Dateien dort gehen bei Updates verloren.
+
+## Stolpersteine aus der Inbetriebnahme (und ihre Lösung)
+
+- **Nginx-Binary**: Centmin Mod baut mit `--sbin-path=/usr/local/sbin/nginx`, also
+  liegt `nginx` nicht unter `/usr/local/nginx/sbin/nginx`. `install-nginx.sh`
+  findet es über PATH / `/usr/local/sbin/nginx`; `NGINX_BIN=…` überschreibt.
+- **Zertifikate**: Centmin Mods acmetool legt die Let's-Encrypt-Dateien als
+  `<domain>-acme-ecc.cer`/`.key` ab; die `<domain>.crt`/`.key` daneben sind
+  selbstsigniert. Unsere Vhosts und `sync-tls.sh` zeigen auf die
+  `-acme-ecc`-Dateien. Wird der Vhost in Centmin neu erzeugt, zeigt er wieder
+  auf die selbstsignierten — dann `bash deploy/vps/install-nginx.sh` erneut.
+- **Cloudflare-Token (`cfut_…`)**: neues Token-Format, gültig. `check_cfapi`
+  ruft nur `/user/tokens/verify` auf (Token aktiv/abgelaufen) und prüft **nicht**
+  die DNS-Rechte. Entscheidend ist `permissions` der Zonen-Antwort
+  (`GET /zones/<id>`): `#dns_records:write` muss enthalten sein. Token in
+  Cloudflare bearbeiten (… → Edit): `Zone → Zone → Read` + `Zone → DNS → Edit`,
+  Zone Resources „All zones“ oder `imap.li`. Der Token-Wert bleibt beim
+  Bearbeiten gleich (kein neues `CF_Token` in `custom_config.inc` nötig).
+- **SPF**: `SPF_INCLUDE=spf.imap.li` (nicht `imap.li`) — sonst zeigt die SPF von
+  `imap.li` mit `include:imap.li` auf sich selbst (Loop) und der SPF-Check
+  bleibt rot. `spf.imap.li` ist nur ein TXT-Record: kein A/AAAA, kein MX, kein
+  Zertifikat, kein Vhost.
+- **`podman-compose`**: braucht `default: {}` im `networks`-Block (sonst
+  „missing networks: default“); `!reset`/`!override`-Tags werden nicht
+  unterstützt; Images voll qualifiziert (`docker.io/...` wegen
+  `short-name-mode = enforcing`).
+- **Doppelte Default-Route**: Mit Server in `default` **und** `resolver` hatte
+  der Container zwei Default-Routen (`10.89.2.1` und `192.0.2.1`); Egress, der
+  die Resolver-Route wählte, wurde von der Firewall verworfen. `resolver` ist
+  jetzt `internal` (keine Default-Route); Unbound hängt zusätzlich am
+  `default`-Netz für die Rekursion.
+- **CSF `csf -r`**: flusht alle iptables/nftables-Tabellen — inklusive Podmans
+  Netavark-Ketten (`NETAVARK_FORWARD`, `NETAVARK-HOSTPORT-DNAT`). Danach geht
+  kein veröffentlichter Container-Port mehr (SMTP 25, API 3100, andere
+  Podman-Projekte). Außerdem steht `FORWARD` auf `DROP`, und Netavark
+  akzeptiert kein `NEW` von außen: per DNAT auf Container umgeschriebene
+  Verbindungen brauchen `FORWARD -m conntrack --ctstate DNAT -j ACCEPT`.
+  `/etc/csf/csfpost.sh` (= `deploy/vps/csfpost.sh`) macht beides nach jedem
+  CSF-Start/Reload: `podman network reload --all` + die FORWARD-Regel. Prüfen:
+  `iptables -S FORWARD | head -4`.
+- **Eingehend Port 25**: Symptom „Mail kommt nicht an, kein Log“. Ursache war
+  der FORWARD-Drop durch CSF — Tests **von der VPS selbst** (curl/openssl)
+  laufen als lokale Pakete über OUTPUT und täuschen Funktion vor. Immer von
+  extern testen (`nc -v imap.li 25` oder echte Mail).
+- **Ausgehend Port 25**: War beim Provider gesperrt (SYN verlässt den Host,
+  kein SYN-ACK; 443/465/587 funktionieren). Der Provider muss ausgehend TCP 25
+  für `194.127.179.3` freischalten; ohne 25 kein Versand (Empfang unabhängig).
+  Prüfen: `timeout 5 bash -c 'cat </dev/null >/dev/tcp/159.69.72.33/25' && echo ok`.
+- **IPv6-Falle beim Versand**: Container haben kein IPv6; MX-Hosts mit
+  AAAA-Record führten zu `connect ENETUNREACH 2a01:…:25`. `server/src/delivery.ts`
+  löst MX-Hosts jetzt per `createIpv4Lookup` auf ihre IPv4-Adressen auf
+  (Hostname bleibt TLS-Servername) und probiert mehrere A-Records durch.
+- **PTR**: nur beim Hosting-Provider setzbar. Erwartet wird genau `imap.li`
+  (nicht `imap`). Prüfen: `dig +short -x 194.127.179.3` → `imap.li.`
+- **Relay-Meldungen**: `Refused an event … kind:1/30078 … blocked: this relay
+  only takes gift wraps` sind normal, wenn ein Nostr-Client `wss://nostr.imap.li`
+  als allgemeinen Relay eingetragen hat — der Relay ist nur für Gift Wraps an
+  die Domain-Keys gedacht.
+- **`podman restart` WARN „StopSignal SIGTERM failed … SIGKILL“**: offene
+  Relay-WebSockets verhindern das Beenden innerhalb von 10 s; der Container
+  wird gekillt und startet neu. Daten sind sicher; bei Bedarf
+  `podman stop -t 20 nostrmail-server`.
+- **Exec-Bit**: Das Repo speichert kein `+x`; auf dem VPS
+  `git config core.fileMode false` setzen und Skripte mit `bash …` aufrufen.

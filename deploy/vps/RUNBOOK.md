@@ -578,3 +578,72 @@ Admin-Panel können bleiben.
   anlegen.
 - **Backup/Überwachung**: siehe `deploy/README.md` (Backups) und `README.md`
   (Troubleshooting, Logs, CSF/Podman-Ports).
+
+---
+
+## Anhang A — Stand der Inbetriebnahme (Checkliste)
+
+Was auf dem VPS bereits steht und wie du es jederzeit nachprüfst:
+
+| Punkt | Prüfbefehl | Soll |
+|---|---|---|
+| Nginx-Vhosts (Centmin) | `nginx -t` | `test is successful` |
+| TLS `imap.li`/`nostr.imap.li` | `echo \| openssl s_client -connect imap.li:443 -servername imap.li 2>/dev/null \| openssl x509 -noout -issuer -dates` | `Let's Encrypt`, Kette ≥ 2 |
+| Container | `podman ps --format '{{.Names}}\t{{.Status}}' \| grep nostrmail` | 5× Up, postgres `healthy` |
+| API direkt/über Nginx | `curl -fsS http://127.0.0.1:3100/healthz; curl -fsS https://imap.li/healthz` | `ok` |
+| Website | `curl -s -o /dev/null -w '%{http_code}\n' https://imap.li/admin` | `200` |
+| NIP-05 `_smtp`/`preflight` | `curl -fsS 'https://imap.li/.well-known/nostr.json?name=_smtp'` | `{"names":{"_smtp":"<hex>"}}` |
+| Domain/Adressen in der DB | `podman exec nostrmail-postgres psql -U nostrmail -d nostrmail -c "select domain,nip05 from domains;" -c "select domain,local_part from addresses;"` | `imap.li server`; Adressen |
+| Eingehend SMTP | von extern Mail an `du@imap.li`; `podman logs --tail 20 nostrmail-server \| grep 'Delivered an email'` | `Delivered an email`, `spf/dkim/dmarc pass` |
+| Relay/WebSocket | `curl -s -i -N --http1.1 --max-time 3 -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' https://nostr.imap.li/ \| head -1` | `HTTP/1.1 101 Switching Protocols` |
+| CSF-Hook | `iptables -S FORWARD \| head -4` | `-A FORWARD -m conntrack --ctstate DNAT -j ACCEPT` + Netavark-Jump |
+| Autostart | `systemctl is-enabled podman-restart.service` | `enabled` |
+| TLS-Sync-Cron | `crontab -l \| grep sync-tls` | Eintrag vorhanden |
+| PTR | `dig +short -x 194.127.179.3` | `imap.li.` |
+| MX | `dig +short MX imap.li` / `dig @1.1.1.1 +short MX imap.li` | `10 imap.li.` |
+| SPF | `dig +short TXT spf.imap.li` / `dig +short TXT imap.li` | `v=spf1 ip4:194.127.179.3 -all` / SPF mit `include:spf.imap.li` |
+| Ausgehend 25 (Provider) | `timeout 5 bash -c 'cat </dev/null >/dev/tcp/159.69.72.33/25' && echo ok` | `ok` (sonst Provider-Ticket) |
+| Outbox | `podman exec nostrmail-postgres psql -U nostrmail -d nostrmail -c "select address,status,attempts,response from outbound_recipients;"` | `delivered` |
+
+## Anhang B — Die wichtigsten Stolpersteine
+
+Ausführlich in `README.md` → „Stolpersteine aus der Inbetriebnahme“:
+
+1. **Nginx-Binary** liegt unter `/usr/local/sbin/nginx` (Centmin `--sbin-path`).
+2. **Cert-Pfade**: Centmin-LE-Dateien sind `…-acme-ecc.cer/.key`; `.crt/.key`
+   sind selbstsigniert. Vhosts/`sync-tls.sh` zeigen auf `-acme-ecc`.
+3. **Cloudflare-Token**: `cfut_…` ist gültig; `check_cfapi` prüft nur
+   `/user/tokens/verify`. Die Zonen-Antwort muss `#dns_records:write` in
+   `permissions` zeigen (`Zone:Zone Read` + `Zone:DNS Edit`). Bearbeiten ändert
+   den Token-Wert nicht. Zugangsdaten liegen in
+   `/etc/centminmod/custom_config.inc` (bzw. `acmetool-config.ini`).
+4. **SPF-Loop vermeiden**: `SPF_INCLUDE=spf.imap.li` (nur TXT, kein Cert/Vhost).
+5. **Podman/Compose**: `default: {}` im `networks`-Block; `resolver` und
+   `redis` sind `internal`; Unbound hängt zusätzlich am `default`-Netz;
+   voll qualifizierte Images.
+6. **CSF `csf -r`** flusht Netavark-Regeln und setzt `FORWARD` auf DROP:
+   `/etc/csf/csfpost.sh` (= `deploy/vps/csfpost.sh`) ausführen lassen
+   (`podman network reload --all` + `FORWARD -m conntrack --ctstate DNAT -j ACCEPT`).
+   Lokale Tests umgehen FORWARD — Erreichbarkeit immer von extern prüfen.
+7. **Ausgehend Port 25** ist beim Provider gesperrt (SYN raus, kein SYN-ACK;
+   443/465/587 gehen) → Provider-Ticket; **PTR** `194.127.179.3 → imap.li`
+   ebenfalls Provider.
+8. **IPv6**: Container haben kein IPv6; `delivery.ts` löst MX-Hosts seit
+   Commit `88e71cc` nach IPv4 auf (sonst `ENETUNREACH` bei AAAA).
+9. **Relay-Refusals** (`kind:1`/`30078`, „only takes gift wraps“) sind normal,
+   wenn ein Client `wss://nostr.imap.li` als normalen Relay eingetragen hat.
+10. **Exec-Bit**: `git config core.fileMode false` + Skripte mit `bash …`.
+
+## Anhang C — Offene Punkte
+
+- **Provider**: ausgehend TCP 25 für `194.127.179.3` freischalten lassen (Ticket
+  siehe README). Danach `podman restart nostrmail-server`, pending-Mail an
+  `max@mojomail.me` wird zugestellt, Ausgangstest aus Nostr Mail wiederholen
+  (`Queued an email` → `Attempted an email … delivered: 1`; Empfänger-Header
+  `spf=pass dkim=pass`).
+- Optional SPF verschärfen: TXT `imap.li` → `v=spf1 include:spf.imap.li -all`,
+  Domain-Check erneut.
+- Optional Backups: `age`, `BACKUP_RECIPIENT`, `deploy/vps/backup.sh` +
+  `deploy/pull-backup.sh` auf einer zweiten Maschine.
+- Optional weitere Domains: `nip05: owner` + Relay auf
+  `https://imap.li/nip05/<domain>` (siehe README Abschnitt 7).
