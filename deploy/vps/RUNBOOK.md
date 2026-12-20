@@ -184,10 +184,36 @@ rm -f /home/nginx/domains/nostr.imap.li/public/.well-known/acme-challenge/test.t
   --keylength ec-384 --preferred-chain "ISRG" --force
 ```
 
-Danach wie oben `--install-cert`. Nur wer DNS-01 braucht (Wildcard o. ä.),
-hinterlegt einen Cloudflare-API-Token (Zone:DNS:Edit + Zone:Zone:Read, Zone
-`imap.li`) in `centmin` → acmetool → DNS API credentials bzw. exportiert
-`CF_Token`/`CF_Zone_ID` vor dem acme.sh-Aufruf.
+Danach wie oben `--install-cert`.
+
+Nur wer DNS-01 braucht (Wildcard o. ä.), behebt den Cloudflare-Zugriff. Centmin
+Mod hält die Zugangsdaten in `/etc/centminmod/acmetool-config.ini`
+(`CF_DNSAPI='y'`, `CF_Token`, `CF_Account_ID`; älter: `custom_config.inc`) und
+überträgt sie beim Ausstellen nach `/root/.acme.sh/account.conf`
+(`SAVED_CF_Token`, `SAVED_CF_Account_ID`; **`SAVED_CF_Zone_ID` muss leer sein**).
+Diagnose:
+
+```sh
+echo y | /usr/local/src/centminmod/addons/acmetool.sh check_cfapi
+grep -nE '"success"|"errors"|"message"|"code"|Adding record' \
+  /root/centminlogs/acmetool.sh-debug-log-*.log | tail -30
+grep -nE 'CF_(Token|Key|Email|Account_ID|Zone_ID)' /root/.acme.sh/account.conf
+grep -rnE 'CF_(Token|Account_ID|Zone_ID)' /root/.acme.sh/nostr.imap.li_ecc/*.conf 2>/dev/null
+
+# Token direkt testen (aus account.conf)
+set -a; . /root/.acme.sh/account.conf; set +a
+TOKEN="${CF_Token:-$SAVED_CF_Token}"
+curl -s -H "Authorization: Bearer $TOKEN" \
+  https://api.cloudflare.com/client/v4/user/tokens/verify | jq '{success, errors, result}'
+curl -s -H "Authorization: Bearer $TOKEN" \
+  "https://api.cloudflare.com/client/v4/zones?name=imap.li" | jq '{success, errors, id: .result[0].id}'
+```
+
+Token braucht **Zone:Zone:Read + Zone:DNS:Edit** (Centmin empfiehlt „all zones“),
+und `CF_Zone_ID`/`SAVED_CF_Zone_ID` darf nicht auf eine falsche Zone zeigen.
+Nach Korrektur: `rm -rf /root/.acme.sh/nostr.imap.li_ecc /root/.acme.sh/nostr.imap.li`
+(dort steht `Le_Webroot='dns_cf'`, sonst bleibt die DNS-01-Methode auch bei
+Webroot-Nutzung aktiv), dann neu ausstellen.
 
 Prüfung:
 
