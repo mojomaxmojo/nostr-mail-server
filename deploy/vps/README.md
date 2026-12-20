@@ -108,7 +108,11 @@ Die genaue Reihenfolge mit Prüfungen nach jedem Schritt steht im
 ```sh
 # z. B. nach /opt/nostr-mail
 cd /opt && git clone <dein-repo> nostr-mail     # oder per git pull aktualisieren
-cd /opt/nostr-mail/deploy/vps
+cd /opt/nostr-mail
+# Das Repo speichert kein Exec-Bit: Git soll Modusänderungen von chmod ignorieren,
+# sonst blockiert "git pull" später mit "local changes would be overwritten".
+git config core.fileMode false
+cd deploy/vps
 cp .env.example .env
 chmod +x *.sh
 openssl rand -hex 32                            # für POSTGRES_PASSWORD

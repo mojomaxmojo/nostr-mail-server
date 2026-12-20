@@ -58,6 +58,8 @@ ls -d $REPO 2>/dev/null || echo "Repo fehlt noch (ok, Schritt 2)"
 mkdir -p /opt && cd /opt
 # Repo (URL deines Git-Repos einsetzen) – oder vorhandenes Verzeichnis aktualisieren
 git clone <REPO-URL> nostr-mail 2>/dev/null || (cd nostr-mail && git pull --ff-only)
+cd $REPO
+git config core.fileMode false   # sonst gilt "chmod +x" als lokale Änderung und blockiert git pull
 cd $V
 chmod +x *.sh
 cp -n .env.example .env
