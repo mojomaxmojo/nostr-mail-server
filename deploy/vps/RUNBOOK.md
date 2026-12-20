@@ -382,6 +382,25 @@ echo | openssl s_client -connect imap.li:25 -starttls smtp -servername imap.li 2
 - Falls `server` neu startet: `podman logs nostrmail-server` ansehen (meist
   fehlendes/ unlesbares `/tls/…` → Schritt 4 `sync-tls.sh`).
 
+### CSF-Hook für Podman-Ports (wichtig!)
+
+`csf -r` flusht alle iptables/nftables-Tabellen — inklusive Podmans
+Netavark-Chains — und `FORWARD` steht danach auf `DROP`. Dann funktioniert
+kein veröffentlichter Container-Port mehr (SMTP 25, API 3100, andere
+Podman-Projekte), bis die Regeln wiederhergestellt sind. Der Hook aus dem Repo
+erledigt beides bei jedem CSF-Start/Reload:
+
+```sh
+install -m 700 $V/csfpost.sh /etc/csf/csfpost.sh
+csf -r
+iptables -S FORWARD | head -4
+# -A FORWARD -m conntrack --ctstate DNAT -j ACCEPT
+# -A FORWARD -m comment --comment "netavark firewall rules" -j NETAVARK_FORWARD
+```
+
+Gegenprobe von **extern**: Mail an `du@imap.li` → Logzeile
+`Delivered an email`; `curl https://imap.li/healthz` → `ok`.
+
 ---
 
 ## Schritt 7 — Website bauen und ausliefern

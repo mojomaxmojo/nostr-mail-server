@@ -280,11 +280,32 @@ auf diesem Server anlegen und dort `/.well-known/nostr.json` wie im
   Webserver-Änderungen nach `deploy/vps/nginx/` einmalig mit
   `bash deploy/vps/install-nginx.sh` einspielen.
 - **Nginx-Konfig geändert**: `nginx -t && nginx -s reload`.
-- **Firewall (CSF)**: `TCP_IN` enthält bereits 25, 80, 443; `TCP_OUT` erlaubt
-  ausgehend 25 (getestet). `csf -l` zur Kontrolle.
-- **Podman-Netzwerk**: Redis hängt nur im internen Netz `…_redis`; Rspamd und
-  Server nutzen `192.0.2.0/24` als Resolver-Netz; Unbound hat die feste IP
-  `192.0.2.254`.
+- **Firewall (CSF)**: `TCP_IN` enthält bereits 25, 80, 443; `csf -l` zur
+  Kontrolle. **Wichtig:** `csf -r` flusht sämtliche iptables/nftables-Tabellen
+  und löscht damit auch Podmans Netavark-Ketten (`NETAVARK_FORWARD`,
+  `NETAVARK-HOSTPORT-DNAT`) — danach funktioniert kein veröffentlichter
+  Container-Port mehr (SMTP 25, API 3100, andere Podman-Projekte), bis die
+  Regeln wiederhergestellt sind. Außerdem steht `FORWARD` auf `DROP` und
+  Netavark akzeptiert kein `NEW` von außen: die per DNAT auf Container
+  umgeschriebenen Verbindungen brauchen eine
+  `FORWARD -m conntrack --ctstate DNAT -j ACCEPT`-Regel. Beides erledigt der
+  CSF-Post-Hook:
+
+  ```sh
+  install -m 700 deploy/vps/csfpost.sh /etc/csf/csfpost.sh
+  csf -r
+  iptables -S FORWARD | head -4
+  # -A FORWARD -m conntrack --ctstate DNAT -j ACCEPT
+  # -A FORWARD -m comment --comment "netavark firewall rules" -j NETAVARK_FORWARD
+  ```
+
+  Ausgehendes Port 25 muss zusätzlich beim Provider freigeschaltet sein — bei
+  manchen VPS ist es upstream gesperrt (Test: SYN verlässt den Host, kein
+  SYN-ACK; 443/465/587 gehen). Ohne 25 kein Versand (Empfang ist unabhängig).
+- **Podman-Netzwerk**: Redis und das Resolver-Netz sind `internal` (keine
+  Default-Route); der Server hat dadurch nur die Default-Route über das
+  `default`-Netz. Unbound hat die feste IP `192.0.2.254` und zusätzlich das
+  `default`-Netz für die Rekursion.
 - **Backups** (optional): `age` installieren (`dnf install -y age`, ggf. EPEL),
   `BACKUP_RECIPIENT` in `.env` setzen und auf der Backup-Maschine
   `deploy/pull-backup.sh` wie in `deploy/README.md` beschrieben verwenden;
