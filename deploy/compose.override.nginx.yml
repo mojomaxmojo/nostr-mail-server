@@ -2,22 +2,29 @@
 # terminates TLS. Copy to deploy/compose.override.yml, then run:
 #   sudo docker compose up -d --build
 #
-# In .env set, for a certbot certificate as Centmin Mod / certbot keeps it:
+# in .env set, for a certbot certificate as Centmin Mod / certbot keeps it
+# (TLS_CERT_DIR on the host is mounted at /etc/letsencrypt in the container,
+# so the TLS_* paths are the in-container ones):
 #   TLS_CERT_FILE=/etc/letsencrypt/live/mail.example.com/fullchain.pem
 #   TLS_KEY_FILE=/etc/letsencrypt/live/mail.example.com/privkey.pem
+# Without both, STARTTLS is simply not offered.
 # The server re-reads these files every hour, so renewals apply without a restart.
 services:
   # Host Nginx serves the static site and proxies the API, so no Caddy.
+  # The server no longer depends on "web", so the profile keeps it out of up.
   web:
     profiles: ["caddy-disabled"]
 
   server:
+    depends_on: !override
+      postgres:
+        condition: service_healthy
     # Keep SMTP on 25; expose the API to host Nginx on loopback only.
-    ports: !reset
+    ports: !override
       - "25:2525"
       - "127.0.0.1:3000:3000"
     environment:
       TLS_CERT_FILE: ${TLS_CERT_FILE:-}
       TLS_KEY_FILE: ${TLS_KEY_FILE:-}
-    volumes: !reset
+    volumes: !override
       - ${TLS_CERT_DIR:-/etc/letsencrypt}:/etc/letsencrypt:ro

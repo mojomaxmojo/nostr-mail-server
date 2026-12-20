@@ -5,11 +5,19 @@
 #   25          -> Docker maps it to the server container directly (SMTP, not Nginx)
 #   80 / 443    -> Nginx, as configured below
 #
-# The server container listens on 127.0.0.1:3000 (API, relay, Blossom).
-# To bind it there, add to deploy/.env (Docker >= 20.10 supports it):
-#   actually set in compose.override.yml on the server service:
-#     ports: !reset ["127.0.0.1:3000:3000"]
-# and remove "25:2525" accordingly? No: keep "25:2525" for SMTP.
+# The server container listens on 127.0.0.1:3000 (API, relay, Blossom), see
+# compose.override.nginx.yml. Replace mail.example.com with SITE_HOST.
+#
+# IMPORTANT: connected domains
+#   Caddy in the original setup issued certificates on demand for every
+#   connected domain. Nginx cannot do that without DNS-01. Two options:
+#   1. Recommended: a connected domain keeps its own website, and that website
+#      relays /.well-known/nostr.json to https://SITE_HOST/nip05/<domain>.
+#   2. The connected domain points its A record here AND has a certificate on
+#      this machine (e.g. certbot -d that-domain, or a DNS-01 wildcard).
+#      Then add its host name to the "CONNECTED DOMAINS" server below.
+#   The default_server block below answers with SITE_HOST's certificate, so a
+#   domain without its own certificate fails the TLS handshake.
 
 # ---------------------------------------------------------------- SITE_HOST
 # The site and the API share one origin, because NIP-98 binds each request to
@@ -24,12 +32,26 @@ server {
     ssl_certificate     /etc/letsencrypt/live/mail.example.com/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/mail.example.com/privkey.pem;
 
-    # API routes -> server container
-    location ~ ^(/account|/domains/|/members/|/admin/|/\.well-known/nostr\.json|/nip05/|/healthz)$ {
+    # Every API route of the server (see server/src/handlers).
+    location = /account {
         proxy_pass http://127.0.0.1:3000;
         proxy_set_header Host $host;
         proxy_set_header X-Forwarded-For $remote_addr;
-        proxy_set_header X-Forwarded-Proto https;
+    }
+    location = /healthz {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+    }
+    location = /.well-known/nostr.json {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+    }
+    location ~ ^/(domains|members|admin|nip05)/ {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
     }
 
     # Static pages, built as <name>.html
@@ -40,11 +62,11 @@ server {
     }
 }
 
-# HTTP -> HTTPS
+# HTTP -> HTTPS (also serves certbot webroot challenges).
 server {
     listen 80;
     listen [::]:80;
-    server_name mail.example.com;
+    server_name mail.example.com nostr.mail.example.com;
     location /.well-known/acme-challenge/ { root /var/www/html; }
     location / { return 301 https://$host$request_uri; }
 }
@@ -62,8 +84,6 @@ server {
     ssl_certificate     /etc/letsencrypt/live/nostr.mail.example.com/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/nostr.mail.example.com/privkey.pem;
 
-    location = /healthz { proxy_pass http://127.0.0.1:3000; }
-
     # WebSocket relay + Blossom upload
     location ~ ^(/|/upload)$ {
         proxy_pass http://127.0.0.1:3000;
@@ -71,14 +91,17 @@ server {
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection "upgrade";
         proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
         # Large uploads through Blossom
         client_max_body_size 64m;
         proxy_read_timeout 3600s;
     }
 
-    # Blossom names a blob by its hash.
+    # Blossom names a blob by its hash (and pins it).
     location ~ ^/(pin/[0-9a-f]{64}|[0-9a-f]{64}(\.[a-z0-9]+)?)$ {
         proxy_pass http://127.0.0.1:3000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
         client_max_body_size 64m;
     }
 
@@ -86,13 +109,11 @@ server {
 }
 
 # ------------------------------------------------- CONNECTED DOMAINS
-# The connected domains point their A record here and only serve NIP-05.
-# Nginx needs a default TLS server that answers for unknown names. On-demand
-# certificates: this default server uses one certificate, so it only covers
-# names in it. For on-demand TLS per connected domain, use a wildcard over
-# DNS-01 (ssl_certificate with $ssl_server_name is not supported), or let
-# connected domains serve NIP-05 from their own website, relaying the path to
-# https://SITE_HOST/nip05/<domain> - the recommended path anyway.
+# A connected domain whose A record points here only serves NIP-05. Add its
+# host name here once it has a certificate on this machine, e.g.:
+#   server_name example.org www.example.org;
+# Without a matching server_name, the default server below answers (and fails
+# the TLS handshake, since its certificate is for SITE_HOST alone).
 server {
     listen 443 ssl default_server;
     listen [::]:443 ssl default_server;
@@ -101,7 +122,7 @@ server {
     ssl_certificate     /etc/letsencrypt/live/mail.example.com/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/mail.example.com/privkey.pem;
 
-    location /.well-known/nostr.json {
+    location = /.well-known/nostr.json {
         proxy_pass http://127.0.0.1:3000;
         proxy_set_header Host $host;
     }
