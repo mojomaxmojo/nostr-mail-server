@@ -158,7 +158,7 @@ Nur nötig, wenn Schritt 1 selbstsigniert/ohne Kette gezeigt hat; sonst nur
 /root/.acme.sh/acme.sh --install-cert -d imap.li \
   --fullchain-file /usr/local/nginx/conf/ssl/imap.li/imap.li.crt \
   --key-file       /usr/local/nginx/conf/ssl/imap.li/imap.li.key \
-  --reloadcmd      "$V/sync-tls.sh && /usr/local/nginx/sbin/nginx -s reload"
+  --reloadcmd      "$V/sync-tls.sh && /usr/local/sbin/nginx -s reload"
 
 # Zertifikat nostr.imap.li
 /root/.acme.sh/acme.sh --issue -d nostr.imap.li \
@@ -166,7 +166,7 @@ Nur nötig, wenn Schritt 1 selbstsigniert/ohne Kette gezeigt hat; sonst nur
 /root/.acme.sh/acme.sh --install-cert -d nostr.imap.li \
   --fullchain-file /usr/local/nginx/conf/ssl/nostr.imap.li/nostr.imap.li.crt \
   --key-file       /usr/local/nginx/conf/ssl/nostr.imap.li/nostr.imap.li.key \
-  --reloadcmd      "/usr/local/nginx/sbin/nginx -s reload"
+  --reloadcmd      "/usr/local/sbin/nginx -s reload"
 
 # Zertifikat für den Container (STARTTLS) bereitstellen
 $V/sync-tls.sh
@@ -275,7 +275,7 @@ $V/install-nginx.sh
 Prüfung:
 
 ```sh
-/usr/local/nginx/sbin/nginx -t
+/usr/local/sbin/nginx -t
 
 # HTTP -> HTTPS
 curl -s -o /dev/null -w 'http imap.li: %{http_code}\n' -I http://imap.li

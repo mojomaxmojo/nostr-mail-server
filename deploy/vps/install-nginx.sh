@@ -6,7 +6,24 @@ set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 conf_d="${NGINX_CONF_D:-/usr/local/nginx/conf/conf.d}"
-nginx_bin="${NGINX_BIN:-/usr/local/nginx/sbin/nginx}"
+
+# Centmin Mod builds Nginx with --sbin-path=/usr/local/sbin/nginx, so the binary
+# is not under /usr/local/nginx/sbin. NGINX_BIN overrides, else PATH, else the
+# common locations.
+nginx_bin="${NGINX_BIN:-}"
+if [ -z "$nginx_bin" ]; then
+  for candidate in "$(command -v nginx 2>/dev/null || true)" /usr/local/sbin/nginx /usr/local/nginx/sbin/nginx /usr/sbin/nginx; do
+    if [ -n "$candidate" ] && [ -x "$candidate" ]; then
+      nginx_bin="$candidate"
+      break
+    fi
+  done
+fi
+if [ -z "$nginx_bin" ] || [ ! -x "$nginx_bin" ]; then
+  echo "nginx binary not found (set NGINX_BIN=/usr/local/sbin/nginx)" >&2
+  exit 1
+fi
+echo "nginx binary: $nginx_bin"
 
 files=(
   "imap.li.ssl.conf"

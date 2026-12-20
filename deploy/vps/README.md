@@ -143,7 +143,7 @@ ZeroSSL) oder nur ein Zertifikat ohne Kette zeigt, neu ausstellen (acme.sh
 /root/.acme.sh/acme.sh --install-cert -d imap.li \
   --fullchain-file /usr/local/nginx/conf/ssl/imap.li/imap.li.crt \
   --key-file       /usr/local/nginx/conf/ssl/imap.li/imap.li.key \
-  --reloadcmd "/opt/nostr-mail/deploy/vps/sync-tls.sh && /usr/local/nginx/sbin/nginx -s reload"
+  --reloadcmd "/opt/nostr-mail/deploy/vps/sync-tls.sh && /usr/local/sbin/nginx -s reload"
 
 # Cert für den Relay-/Blossom-Host
 /root/.acme.sh/acme.sh --issue -d nostr.imap.li \
@@ -151,7 +151,7 @@ ZeroSSL) oder nur ein Zertifikat ohne Kette zeigt, neu ausstellen (acme.sh
 /root/.acme.sh/acme.sh --install-cert -d nostr.imap.li \
   --fullchain-file /usr/local/nginx/conf/ssl/nostr.imap.li/nostr.imap.li.crt \
   --key-file       /usr/local/nginx/conf/ssl/nostr.imap.li/nostr.imap.li.key \
-  --reloadcmd "/usr/local/nginx/sbin/nginx -s reload"
+  --reloadcmd "/usr/local/sbin/nginx -s reload"
 ```
 
 (Die Webroot-Verzeichnisse existieren bereits. Pfad ggf. anpassen, falls dein
@@ -176,7 +176,7 @@ Das Skript prüft `nginx -t`, lädt neu und nennt dir das Backup-Verzeichnis
 (`/root/nostrmail-nginx-backup-…`). Manuell nachsehen:
 
 ```sh
-/usr/local/nginx/sbin/nginx -t
+/usr/local/sbin/nginx -t
 ```
 
 ## 5. Bauen und starten
