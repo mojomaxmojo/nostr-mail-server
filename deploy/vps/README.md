@@ -349,6 +349,19 @@ auf diesem Server anlegen und dort `/.well-known/nostr.json` wie im
   Zieladressen). Nach dem Ändern `bash deploy/vps/deploy.sh`, dann versucht die
   Outbox wartende Mails automatisch erneut (`podman restart nostrmail-server`
   beschleunigt es).
+
+  **SMTP2GO konkret:** Dashboard → *Sending → Verified Senders → Sender domains*
+  → `imap.li` hinzufügen; die drei angezeigten **CNAME**-Records bei Cloudflare
+  anlegen (Return-Path/SPF, DKIM, Tracking; Proxy aus) und *Validate* klicken,
+  bis der Status **Verified** ist (erst dann fällt das 25-Mails/Stunde-Limit der
+  Free-Version; 1.000/Monat, 200/Tag). Das bestehende SPF-TXT von `imap.li`
+  bleibt unverändert — SMTP2GO nutzt VERP über die Return-Path-CNAME-Domain.
+  Dann unter *Sending → SMTP Users* einen SMTP-User + Passwort anlegen (nicht
+  der Dashboard-Login) und in `.env`:
+  `SMTP_RELAY_HOST=mail.smtp2go.com`, `SMTP_RELAY_PORT=2525`,
+  `SMTP_RELAY_USER=…`, `SMTP_RELAY_PASS=…`, `SMTP_RELAY_TLS=starttls`.
+  Weitere verbundene Domains müssen dort ebenfalls als Sender-Domain verifiziert
+  werden.
 - **Podman-Netzwerk**: Redis und das Resolver-Netz sind `internal` (keine
   Default-Route); der Server hat dadurch nur die Default-Route über das
   `default`-Netz. Unbound hat die feste IP `192.0.2.254` und zusätzlich das
