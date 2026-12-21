@@ -23,6 +23,7 @@ test('loadConfig applies the defaults', () => {
     dnsServers: [],
     tls: null,
     adminPubkeys: [],
+    membersOnlyAddresses: false,
     rspamdUrl: null,
     inboundNotifications: null,
     nostrHost: 'nostr.mx.example.org',
@@ -50,6 +51,7 @@ test('loadConfig reads the optional settings', () => {
     SMTP_RELAY_USER: ' api_token ',
     SMTP_RELAY_PASS: ' secret token ',
     SMTP_RELAY_TLS: ' starttls ',
+    MEMBERS_ONLY_ADDRESSES: ' YES ',
   })
 
   expect(config.port).toBe(8080)
@@ -58,6 +60,7 @@ test('loadConfig reads the optional settings', () => {
   expect(config.dnsServers).toEqual(['1.1.1.1', '2606:4700::1111'])
   expect(config.tls).toEqual({ certFile: '/certs/mx.crt', keyFile: '/certs/mx.key' })
   expect(config.adminPubkeys).toEqual([ADMIN, 'b'.repeat(64)])
+  expect(config.membersOnlyAddresses).toBe(true)
   expect(config.rspamdUrl).toBe('http://rspamd:11333')
   expect(config.inboundNotifications).toEqual({
     url: 'https://api.example.org/inbound/notifications',
@@ -115,6 +118,7 @@ test('loadConfig rejects invalid values', () => {
   expect(() =>
     loadConfig({ ...required, SMTP_RELAY_HOST: 'relay.example.org', SMTP_RELAY_TLS: 'ssl' }),
   ).toThrow(/SMTP_RELAY_TLS/)
+  expect(() => loadConfig({ ...required, MEMBERS_ONLY_ADDRESSES: 'maybe' })).toThrow(/MEMBERS_ONLY_ADDRESSES/)
   expect(() => loadConfig({ ...required, INBOUND_NOTIFICATION_TOKEN: 'secret' })).toThrow(/INBOUND_NOTIFICATION_URL/)
   expect(() =>
     loadConfig({

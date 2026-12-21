@@ -528,6 +528,7 @@ const pt: Messages = {
       not_admin: 'Esta chave não é de um administrador deste servidor. Adicione o seu npub a ADMIN_PUBKEYS.',
       key_blocked: 'Os administradores deste servidor bloquearam esta chave.',
       not_member: 'Só os membros deste servidor convidam outras pessoas.',
+      members_only: 'Só os membros deste servidor podem criar endereços.',
       already_member: 'Esta chave já é membro.',
       invitation_too_early: 'Entrou há demasiado pouco tempo para convidar alguém. Tente novamente mais tarde.',
       invitation_limit: 'Não lhe resta nenhum convite.',

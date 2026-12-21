@@ -217,11 +217,11 @@ A key behind an address that blocks the sender still gets the message when anoth
 
 ### Shared domains
 
-On a domain an admin shares, any key receives at its npub address, creates addresses that deliver to itself, and keeps managing them once the domain is no longer shared. It sends from all of them as a [member](#members). The admins can still change or remove them, and take over those they point at other pubkeys.
+On a domain an admin shares, any key receives at its npub address, creates addresses that deliver to itself, and keeps managing them once the domain is no longer shared. It sends from all of them as a [member](#members). The admins can still change or remove them, and take over those they point at other pubkeys. With `MEMBERS_ONLY_ADDRESSES=true`, a shared domain only lets a [member](#members) or an admin create addresses: any other key gets `403 members_only`, and its npub address stays its only one there (it can still try to send and thereby ask the admins to bring it in).
 
 The routes are those of the [addresses](#addresses). For a key that is not an admin:
 
-- `PUT` and `POST` leave `pubkeys` out, or name the pubkeys the address already has, the caller's own for a new one: anything else answers `400 invalid_pubkeys`. A new address answers `403 domain_not_shared` when the domain is not shared.
+- `PUT` and `POST` leave `pubkeys` out, or name the pubkeys the address already has, the caller's own for a new one: anything else answers `400 invalid_pubkeys`. A new address answers `403 domain_not_shared` when the domain is not shared, and `403 members_only` when it is shared but `MEMBERS_ONLY_ADDRESSES` is set and the caller is no member.
 - `PUT` answers `409 address_taken` when another key has the address, and `400 reserved_local_part` for the names only the admins give: `abuse`, `postmaster`, `support`, `admin`, `noreply` and the like. A name shorter than the [quota](#quotas) `minNameLength` answers `400 local_part_too_short`.
 - `DELETE` and the blocked senders work on the addresses the caller created. The others answer `404 address_not_found`.
 - [`GET /account`](#account) lists the addresses of the caller.
@@ -561,6 +561,7 @@ cp .env.example .env
 | `SPF_INCLUDE` | yes | | Domain whose SPF record lists the address the server sends from |
 | `PUBLIC_IPV4` | yes | | IPv4 address that connected domains point their A record at, so that their HTTPS reaches this server |
 | `ADMIN_PUBKEYS` | no | nobody | Comma-separated npubs or hex public keys of the admins, the only ones to connect [domains](#domains) and call the [admin routes](#admin). They also receive the mail to [`abuse@`](#abuse-reports) and [`postmaster@`](#postmaster), and an email about each [request](#requests) to become a member |
+| `MEMBERS_ONLY_ADDRESSES` | no | `false` | `true`: on a [shared domain](#shared-domains) only admins and members create addresses (`403 members_only` for the other keys, whose npub address remains their only one there). `false`: any key creates addresses on a shared domain |
 | `DKIM_SELECTOR` | no | `nostrmail` | Selector given to new domains; connected domains keep theirs |
 | `DNS_SERVERS` | no | system resolver | Comma-separated IP addresses used for the record checks, SPF, DKIM, DMARC and the [blocklists](#blocklists) |
 | `RSPAMD_URL` | no | no filter | `http://` URL of the Rspamd worker that [filters spam](#spam-filter), like `http://rspamd:11333` |

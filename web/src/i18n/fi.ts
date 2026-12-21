@@ -528,6 +528,7 @@ const fi: Messages = {
       not_admin: 'Tämä avain ei ole tämän palvelimen ylläpitäjä. Lisää sen npub muuttujaan ADMIN_PUBKEYS.',
       key_blocked: 'Tämän palvelimen ylläpitäjät ovat estäneet tämän avaimen.',
       not_member: 'Vain tämän palvelimen jäsenet voivat kutsua muita.',
+      members_only: 'Vain tämän palvelimen jäsenet voivat luoda osoitteita.',
       already_member: 'Tämä avain on jo jäsen.',
       invitation_too_early: 'Liityit liian hiljattain, jotta voisit kutsua ketään. Yritä myöhemmin uudelleen.',
       invitation_limit: 'Sinulla ei ole kutsuja jäljellä.',

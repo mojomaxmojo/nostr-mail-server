@@ -49,7 +49,7 @@ export function buildApp(
   app.get('/healthz', async () => 'ok')
   registerDomainRoutes(app, repo, { config, dns, nip05Lookup, relays, settings })
   registerAccountRoutes(app, repo, { admins: config.adminPubkeys, quotas })
-  registerAddressRoutes(app, repo, { admins: config.adminPubkeys, quotas })
+  registerAddressRoutes(app, repo, { admins: config.adminPubkeys, quotas, membersOnly: config.membersOnlyAddresses })
   const { adminPubkeys: admins, mxHost } = config
   registerMemberRoutes(app, repo, { admins, mxHost, quotas, relays, settings, notify })
   registerNip05Routes(app, repo)

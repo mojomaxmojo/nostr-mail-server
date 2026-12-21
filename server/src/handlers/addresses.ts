@@ -37,7 +37,11 @@ type SenderRequest = FastifyRequest<{ Params: { domain: string; localPart: strin
 export function registerAddressRoutes(
   app: FastifyInstance,
   repo: DomainRepository,
-  { admins, quotas }: { admins: string[]; quotas: QuotaKeeper },
+  {
+    admins,
+    quotas,
+    membersOnly = false,
+  }: { admins: string[]; quotas: QuotaKeeper; membersOnly?: boolean },
 ): void {
   // Why the key creates no address now, or null.
   async function refuseCreation(pubkey: string, ip: string): Promise<{ status: number; error: string } | null> {
@@ -114,6 +118,11 @@ export function registerAddressRoutes(
     if ('error' in settings) return reply.code(400).send(settings)
 
     if (!isManager && !domain.shared) return reply.code(403).send({ error: 'domain_not_shared' })
+    // With MEMBERS_ONLY_ADDRESSES, a shared domain only lets the members and the
+    // admins create addresses; the other keys have no address of their own there.
+    if (!isManager && membersOnly && !(await repo.findMember(pubkey))) {
+      return reply.code(403).send({ error: 'members_only' })
+    }
     if (!isManager && existing) return reply.code(409).send({ error: 'address_taken' })
     if (!existing && (await repo.isDeletedAddress(domain.domain, localPart))) {
       return reply.code(409).send({ error: 'address_deleted' })
@@ -137,6 +146,9 @@ export function registerAddressRoutes(
     if (!domain) return reply
     const isAdmin = admins.includes(pubkey)
     if (!isAdmin && !domain.shared) return reply.code(403).send({ error: 'domain_not_shared' })
+    if (!isAdmin && membersOnly && !(await repo.findMember(pubkey))) {
+      return reply.code(403).send({ error: 'members_only' })
+    }
 
     const targets = parseTargets(request.body, [pubkey], isAdmin)
     if ('error' in targets) return reply.code(400).send(targets)

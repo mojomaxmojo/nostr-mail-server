@@ -514,6 +514,7 @@ const en = {
       not_admin: 'This key is not an admin of this server. Add its npub to ADMIN_PUBKEYS.',
       key_blocked: 'The admins of this server blocked this key.',
       not_member: 'Only the members of this server invite others.',
+      members_only: 'Only the members of this server create addresses.',
       already_member: 'This key is already a member.',
       invitation_too_early: 'You joined too recently to invite anyone. Try again later.',
       invitation_limit: 'You have no invitation left.',

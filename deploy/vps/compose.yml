@@ -40,6 +40,8 @@ services:
       SPF_INCLUDE: ${SPF_INCLUDE}
       PUBLIC_IPV4: ${PUBLIC_IPV4}
       ADMIN_PUBKEYS: ${ADMIN_PUBKEYS:-}
+      # true: on a shared domain only admins and members create addresses.
+      MEMBERS_ONLY_ADDRESSES: ${MEMBERS_ONLY_ADDRESSES:-}
       PORT: 3000
       SMTP_PORT: 2525
       # Written by sync-tls.sh from the Nginx certificate (acme.sh), readable by

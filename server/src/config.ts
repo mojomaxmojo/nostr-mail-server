@@ -24,6 +24,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     dnsServers: parseDnsServers(env.DNS_SERVERS),
     tls: parseTlsFiles(env.TLS_CERT_FILE, env.TLS_KEY_FILE),
     adminPubkeys: parseAdminPubkeys(env.ADMIN_PUBKEYS),
+    membersOnlyAddresses: parseBoolean(env.MEMBERS_ONLY_ADDRESSES, 'MEMBERS_ONLY_ADDRESSES', false),
     rspamdUrl: parseRspamdUrl(env.RSPAMD_URL),
     inboundNotifications: parseInboundNotifications(env.INBOUND_NOTIFICATION_URL, env.INBOUND_NOTIFICATION_TOKEN),
     // Their own host, so that no uploaded blob shares the origin of the site.
@@ -142,6 +143,15 @@ function parsePublicIpv4(value: string | undefined): string {
   }
 
   return address
+}
+
+function parseBoolean(value: string | undefined, name: string, fallback: boolean): boolean {
+  const text = value?.trim().toLowerCase()
+  if (!text) return fallback
+  if (['1', 'true', 'yes', 'on'].includes(text)) return true
+  if (['0', 'false', 'no', 'off'].includes(text)) return false
+
+  throw new Error(`${name} must be true or false`)
 }
 
 function parseSelector(value: string | undefined): string {

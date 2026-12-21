@@ -530,6 +530,7 @@ const fr: Messages = {
       not_admin: "Cette clé n'est pas admin de ce serveur. Ajoutez son npub à ADMIN_PUBKEYS.",
       key_blocked: 'Les admins de ce serveur ont bloqué cette clé.',
       not_member: "Seuls les membres de ce serveur invitent d'autres personnes.",
+      members_only: 'Seuls les membres de ce serveur peuvent créer des adresses.',
       already_member: 'Cette clé est déjà membre.',
       invitation_too_early: "Vous êtes membre depuis trop peu de temps pour inviter quelqu'un. Réessayez plus tard.",
       invitation_limit: 'Il ne vous reste aucune invitation.',

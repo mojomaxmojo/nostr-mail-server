@@ -531,6 +531,7 @@ const it: Messages = {
       not_admin: 'Questa chiave non è tra gli amministratori di questo server. Aggiungi il suo npub ad ADMIN_PUBKEYS.',
       key_blocked: 'Gli amministratori di questo server hanno bloccato questa chiave.',
       not_member: 'Solo i membri di questo server invitano altre persone.',
+      members_only: 'Solo i membri di questo server possono creare indirizzi.',
       already_member: 'Questa chiave è già membro.',
       invitation_too_early: 'Sei membro da troppo poco tempo per invitare qualcuno. Riprova più tardi.',
       invitation_limit: 'Non ti resta nessun invito.',

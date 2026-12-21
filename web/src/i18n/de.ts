@@ -532,6 +532,7 @@ const de: Messages = {
       not_admin: 'Dieser Schlüssel ist kein Admin dieses Servers. Füge seinen npub zu ADMIN_PUBKEYS hinzu.',
       key_blocked: 'Die Admins dieses Servers haben diesen Schlüssel blockiert.',
       not_member: 'Nur Mitglieder dieses Servers laden andere ein.',
+      members_only: 'Nur Mitglieder dieses Servers können Adressen erstellen.',
       already_member: 'Dieser Schlüssel ist bereits Mitglied.',
       invitation_too_early:
         'Du bist erst seit Kurzem Mitglied und kannst noch niemanden einladen. Versuche es später erneut.',

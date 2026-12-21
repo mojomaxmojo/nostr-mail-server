@@ -100,7 +100,9 @@ liefen.
   SPF von `imap.li` enthält `include:spf.imap.li`; MX `10 imap.li`;
   DKIM `nostrmail._domainkey.imap.li` kommt aus dem Admin-Panel.
 - **SPF_INCLUDE**: in `.env` `spf.imap.li` (nicht `imap.li`!), sonst
-  Selbstinclude-Loop.
+  Selbstinclude-Loop. `MEMBERS_ONLY_ADDRESSES=true` (in `.env` gesetzt) lässt
+  auf geteilten Domains nur Admins/Mitglieder Adressen anlegen
+  (`403 members_only`; die npub-Adresse bleibt für alle).
 - **Podman/Compose** (`deploy/vps/compose.yml`, podman-compose 1.5):
   Projekt `nostrmail`, Container `nostrmail-{postgres,server,rspamd,redis,unbound}`.
   Ports: `194.127.179.3:25→2525` (Postfix behält `127.0.0.1:25`),

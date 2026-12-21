@@ -502,6 +502,7 @@ const zh: Messages = {
       not_admin: '此密钥不是本服务器的管理员。请将其 npub 添加到 ADMIN_PUBKEYS。',
       key_blocked: '本服务器的管理员已屏蔽此密钥。',
       not_member: '只有本服务器的成员才能邀请他人。',
+      members_only: '只有本服务器的成员才能创建地址。',
       already_member: '此密钥已经是成员。',
       invitation_too_early: '您加入的时间太短，还不能邀请他人。请稍后重试。',
       invitation_limit: '您没有剩余的邀请名额了。',

@@ -58,6 +58,7 @@ export const domainConfig: DomainConfig = {
 export const apiConfig: ApiConfig = {
   ...domainConfig,
   adminPubkeys: [],
+  membersOnlyAddresses: false,
   nostrHost: 'nostr.mx.example.org',
   relayUrl: 'wss://nostr.mx.example.org/',
   blossomUrl: 'https://nostr.mx.example.org',

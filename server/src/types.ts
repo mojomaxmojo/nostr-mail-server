@@ -13,6 +13,9 @@ export interface AppConfig {
   tls: TlsFiles | null
   // Hex pubkeys that connect and manage the domains of the server.
   adminPubkeys: string[]
+  // On a shared domain, only admins and members create addresses (and invite
+  // others), instead of any key.
+  membersOnlyAddresses: boolean
   // The Rspamd worker that checks the mail received, or null to check none.
   rspamdUrl: string | null
   // The service that pushes the mail received to the recipients' phones, or null to push nothing.
@@ -50,7 +53,8 @@ export interface InboundNotifications {
 
 export type DomainConfig = Pick<AppConfig, 'mxHost' | 'spfInclude' | 'publicIpv4' | 'dkimSelector'>
 
-export type ApiConfig = DomainConfig & Pick<AppConfig, 'adminPubkeys' | 'nostrHost' | 'relayUrl' | 'blossomUrl'>
+export type ApiConfig = DomainConfig &
+  Pick<AppConfig, 'adminPubkeys' | 'membersOnlyAddresses' | 'nostrHost' | 'relayUrl' | 'blossomUrl'>
 
 export type RecordId = 'mx' | 'nip05' | 'spf' | 'dkim' | 'dmarc'
 

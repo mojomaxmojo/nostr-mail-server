@@ -517,6 +517,7 @@ const ja: Messages = {
       not_admin: 'この鍵はこのサーバーの管理者ではありません。その npub を ADMIN_PUBKEYS に追加してください。',
       key_blocked: 'このサーバーの管理者がこの鍵をブロックしました。',
       not_member: 'ほかの人を招待できるのは、このサーバーのメンバーだけです。',
+      members_only: 'アドレスを作成できるのは、このサーバーのメンバーだけです。',
       already_member: 'この鍵はすでにメンバーです。',
       invitation_too_early:
         'メンバーになって間もないため、まだ招待できません。しばらくしてからもう一度お試しください。',

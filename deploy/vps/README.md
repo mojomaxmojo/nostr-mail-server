@@ -293,6 +293,16 @@ auf diesem Server anlegen und dort `/.well-known/nostr.json` wie im
 
 ## Betrieb
 
+- **Nur Mitglieder erstellen Adressen** (`MEMBERS_ONLY_ADDRESSES=true` in
+  `.env`, in der Vorlage gesetzt): Die Domain muss zusätzlich geteilt sein
+  (Admin-Panel → Domain → `shared` einschalten). Dann dürfen auf ihr nur noch
+  Admins und Mitglieder Adressen anlegen (benannt oder zufällig); jeder andere
+  Key bekommt `403 members_only` und die Web-App zeigt
+  „Nur Mitglieder dieses Servers können Adressen erstellen.“ Die implizite
+  `npub…@imap.li`-Adresse bleibt für alle Keys bestehen (darüber können sie
+  weiterhin einen Sendeversuch machen, der die Admins um Aufnahme bittet).
+  `false`/leer stellt das Upstream-Verhalten wieder her (jeder Key legt auf
+  einer geteilten Domain Adressen an). Wirksam nach `bash deploy/vps/deploy.sh`.
 - **Autostart nach Reboot**: `systemctl enable --now podman-restart.service`
   startet alle Container mit Restart-Policy nach einem Neustart (aktuell
   disabled). Alternativ Quadlet-Units generieren.
