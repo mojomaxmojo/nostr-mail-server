@@ -570,6 +570,11 @@ cp .env.example .env
 | `SMTP_PORT` | no | `2525` | SMTP port that receives mail for the connected domains |
 | `TLS_CERT_FILE` | no | | PEM certificate for `MX_HOST` offered with STARTTLS, set together with `TLS_KEY_FILE` |
 | `TLS_KEY_FILE` | no | | PEM private key of that certificate |
+| `SMTP_RELAY_HOST` | no | no relay | Host of a submission relay that sends every email instead of the recipient's MX hosts, for a network that blocks outbound port 25. It carries the email of every connected domain, which each have to be verified at the relay |
+| `SMTP_RELAY_PORT` | no | `587` | Port of the relay: `587`, `2525` or `2587` with STARTTLS, `465` or `2465` with implicit TLS |
+| `SMTP_RELAY_USER` | no | no AUTH | Username of the relay, set together with `SMTP_RELAY_PASS` |
+| `SMTP_RELAY_PASS` | no | | Password or API token of the relay |
+| `SMTP_RELAY_TLS` | no | inferred | `starttls` or `implicit`; without it ports 465 and 2465 mean implicit TLS and any other port STARTTLS. The relay's certificate is verified |
 
 The pending files of `migrations/` are applied at startup.
 

@@ -59,6 +59,7 @@ const transport = createSmtpTransport({
   heloName: config.mxHost,
   findExchangers: createExchangerLookup(config.dnsServers),
   findAddresses: createIpv4Lookup(config.dnsServers),
+  relay: config.smtpRelay,
 })
 const outbox = new Outbox(
   repo,

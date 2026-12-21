@@ -323,6 +323,32 @@ auf diesem Server anlegen und dort `/.well-known/nostr.json` wie im
   Ausgehendes Port 25 muss zusätzlich beim Provider freigeschaltet sein — bei
   manchen VPS ist es upstream gesperrt (Test: SYN verlässt den Host, kein
   SYN-ACK; 443/465/587 gehen). Ohne 25 kein Versand (Empfang ist unabhängig).
+- **Versand über einen Relay** (wenn der Provider ausgehend Port 25 sperrt,
+  wie Clouvider: „No emails“ in den AGB): In `.env` setzen:
+
+  ```
+  SMTP_RELAY_HOST=smtp.resend.com     # oder mail.smtp2go.com, smtp.eu.mailgun.org,
+  SMTP_RELAY_PORT=587                 # smtp.mx.cloudflare.net:465 …
+  SMTP_RELAY_USER=resend
+  SMTP_RELAY_PASS=<key>
+  SMTP_RELAY_TLS=starttls             # oder implicit (465/2465)
+  ```
+
+  Der Server schickt dann alles über den authentifizierten Submission-Port
+  (STARTTLS auf 587/2525/2587, implizites TLS auf 465/2465, Zertifikat wird
+  geprüft) statt direkt an die MX-Hosts; Envelope und die eigene
+  DKIM-Signatur (`nostrmail._domainkey.imap.li`) bleiben. Ohne `SMTP_RELAY_TLS`
+  gelten 465/2465 als `implicit`, alle anderen Ports als `starttls`.
+  Jede verbundene Domain muss beim Relay verifiziert werden (dessen
+  DNS-Records bei Cloudflare ergänzen). Auswahl (Stand Dez 2026):
+  Resend Free 3.000/Monat (100/Tag, Ports 587/2587/465/2465);
+  SMTP2GO Free 1.000/Monat (2525/587/465/80/443); Mailgun EU 100/Tag
+  (587/2525/465, 1 Tag Logs); Cloudflare Email Sending auf Workers Paid
+  (5 $/Monat, 3.000 inklusive, Port 465 implicit, User `api_token`, Passwort =
+  API-Token mit „Email Sending: Edit“; Free sendet nur an verifizierte
+  Zieladressen). Nach dem Ändern `bash deploy/vps/deploy.sh`, dann versucht die
+  Outbox wartende Mails automatisch erneut (`podman restart nostrmail-server`
+  beschleunigt es).
 - **Podman-Netzwerk**: Redis und das Resolver-Netz sind `internal` (keine
   Default-Route); der Server hat dadurch nur die Default-Route über das
   `default`-Netz. Unbound hat die feste IP `192.0.2.254` und zusätzlich das

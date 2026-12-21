@@ -21,6 +21,19 @@ export interface AppConfig {
   nostrHost: string
   relayUrl: string
   blossomUrl: string
+  // The relay that sends the mail out instead of the recipient's MX hosts, or null
+  // to deliver straight to them.
+  smtpRelay: SmtpRelay | null
+}
+
+// An authenticated submission relay, as a provider offers on 587 (STARTTLS) or
+// 465 (implicit TLS) for a host whose network blocks outbound port 25.
+export interface SmtpRelay {
+  host: string
+  port: number
+  // null when the relay takes the mail without AUTH.
+  auth: { user: string; pass: string } | null
+  tls: 'starttls' | 'implicit'
 }
 
 // PEM files of the certificate SMTP offers with STARTTLS.

@@ -1,7 +1,7 @@
 import { isIP } from 'node:net'
 import { normalizeHostname } from './domain.js'
 import { parsePubkey } from './nostr.js'
-import type { AppConfig, InboundNotifications, TlsFiles } from './types.js'
+import type { AppConfig, InboundNotifications, SmtpRelay, TlsFiles } from './types.js'
 
 const DNS_NAME = /^[a-z0-9_-]+(\.[a-z0-9_-]+)+$/
 const SELECTOR = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/
@@ -30,7 +30,33 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     nostrHost: `nostr.${mxHost}`,
     relayUrl: `wss://nostr.${mxHost}/`,
     blossomUrl: `https://nostr.${mxHost}`,
+    smtpRelay: parseSmtpRelay(env),
   }
+}
+
+// SMTP_RELAY_HOST and port, user/pass when the relay needs AUTH, and the TLS
+// mode: `starttls` (587, 2525, 2587) or `implicit` (465, 2465). Without
+// SMTP_RELAY_TLS, ports 465 and 2465 mean implicit TLS and any other port
+// STARTTLS.
+function parseSmtpRelay(env: NodeJS.ProcessEnv): SmtpRelay | null {
+  const hostValue = env.SMTP_RELAY_HOST?.trim()
+  if (!hostValue) return null
+  const host = parseDnsName(hostValue, 'SMTP_RELAY_HOST')
+  const port = parsePort(env.SMTP_RELAY_PORT, 'SMTP_RELAY_PORT', 587)
+
+  const user = env.SMTP_RELAY_USER?.trim() ?? ''
+  const pass = env.SMTP_RELAY_PASS?.trim() ?? ''
+  if (Boolean(user) !== Boolean(pass)) {
+    throw new Error('SMTP_RELAY_USER and SMTP_RELAY_PASS must be set together')
+  }
+
+  const tlsValue = env.SMTP_RELAY_TLS?.trim().toLowerCase()
+  const tls = tlsValue || (port === 465 || port === 2465 ? 'implicit' : 'starttls')
+  if (tls !== 'starttls' && tls !== 'implicit') {
+    throw new Error('SMTP_RELAY_TLS must be starttls or implicit')
+  }
+
+  return { host, port, auth: user ? { user, pass } : null, tls }
 }
 
 function parseAdminPubkeys(value: string | undefined): string[] {

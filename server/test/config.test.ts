@@ -28,6 +28,7 @@ test('loadConfig applies the defaults', () => {
     nostrHost: 'nostr.mx.example.org',
     relayUrl: 'wss://nostr.mx.example.org/',
     blossomUrl: 'https://nostr.mx.example.org',
+    smtpRelay: null,
   })
 })
 
@@ -44,6 +45,11 @@ test('loadConfig reads the optional settings', () => {
     RSPAMD_URL: ' http://rspamd:11333 ',
     INBOUND_NOTIFICATION_URL: ' https://api.example.org/inbound/notifications ',
     INBOUND_NOTIFICATION_TOKEN: ' secret ',
+    SMTP_RELAY_HOST: ' SMTP.Example.org ',
+    SMTP_RELAY_PORT: '2587',
+    SMTP_RELAY_USER: ' api_token ',
+    SMTP_RELAY_PASS: ' secret token ',
+    SMTP_RELAY_TLS: ' starttls ',
   })
 
   expect(config.port).toBe(8080)
@@ -56,6 +62,31 @@ test('loadConfig reads the optional settings', () => {
   expect(config.inboundNotifications).toEqual({
     url: 'https://api.example.org/inbound/notifications',
     token: 'secret',
+  })
+  expect(config.smtpRelay).toEqual({
+    host: 'smtp.example.org',
+    port: 2587,
+    auth: { user: 'api_token', pass: 'secret token' },
+    tls: 'starttls',
+  })
+})
+
+test('loadConfig defaults the relay port and TLS mode, and allows a relay without AUTH', () => {
+  const relay = (env: NodeJS.ProcessEnv) =>
+    loadConfig({ ...required, SMTP_RELAY_HOST: 'relay.example.org', ...env }).smtpRelay
+
+  expect(relay({})).toEqual({ host: 'relay.example.org', port: 587, auth: null, tls: 'starttls' })
+  expect(relay({ SMTP_RELAY_PORT: '465' })).toEqual({
+    host: 'relay.example.org',
+    port: 465,
+    auth: null,
+    tls: 'implicit',
+  })
+  expect(relay({ SMTP_RELAY_PORT: '2465', SMTP_RELAY_TLS: 'STARTTLS' })).toEqual({
+    host: 'relay.example.org',
+    port: 2465,
+    auth: null,
+    tls: 'starttls',
   })
 })
 
@@ -74,6 +105,16 @@ test('loadConfig rejects invalid values', () => {
   expect(() => loadConfig({ ...required, PUBLIC_IPV4: '2001:db8::1' })).toThrow(/PUBLIC_IPV4/)
   expect(() => loadConfig({ ...required, ADMIN_PUBKEYS: 'alice@example.com' })).toThrow(/ADMIN_PUBKEYS/)
   expect(() => loadConfig({ ...required, RSPAMD_URL: 'rspamd:11333' })).toThrow(/RSPAMD_URL/)
+  expect(() => loadConfig({ ...required, SMTP_RELAY_HOST: 'localhost' })).toThrow(/SMTP_RELAY_HOST/)
+  expect(() => loadConfig({ ...required, SMTP_RELAY_HOST: 'relay.example.org', SMTP_RELAY_USER: 'user' })).toThrow(
+    /SMTP_RELAY_PASS/,
+  )
+  expect(() =>
+    loadConfig({ ...required, SMTP_RELAY_HOST: 'relay.example.org', SMTP_RELAY_PORT: '0' }),
+  ).toThrow(/SMTP_RELAY_PORT/)
+  expect(() =>
+    loadConfig({ ...required, SMTP_RELAY_HOST: 'relay.example.org', SMTP_RELAY_TLS: 'ssl' }),
+  ).toThrow(/SMTP_RELAY_TLS/)
   expect(() => loadConfig({ ...required, INBOUND_NOTIFICATION_TOKEN: 'secret' })).toThrow(/INBOUND_NOTIFICATION_URL/)
   expect(() =>
     loadConfig({

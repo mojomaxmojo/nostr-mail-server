@@ -115,8 +115,14 @@ liefen.
   `FORWARD -m conntrack --ctstate DNAT -j ACCEPT`. Ohne diesen Hook ist kein
   veröffentlichter Container-Port erreichbar (auch nicht für andere Projekte).
   Lokale Tests von der VPS umgehen FORWARD — Erreichbarkeit von extern prüfen.
-- **Ausgehend 25** muss beim Provider freigeschaltet sein (sonst SYN ohne
-  SYN-ACK); ohne 25 kein Versand, Empfang unabhängig. Der Relay
+- **Ausgehend 25** ist beim Provider gesperrt (Clouvider: „No emails“, AGB
+  6.6); ohne 25 kein Direktversand, Empfang unabhängig. Dafür gibt es den
+  Relay-Modus des Servers: `SMTP_RELAY_HOST`, `SMTP_RELAY_PORT`,
+  `SMTP_RELAY_USER`, `SMTP_RELAY_PASS`, `SMTP_RELAY_TLS` (`starttls` für
+  587/2525/2587, `implicit` für 465/2465; ohne `SMTP_RELAY_TLS` inferiert) in
+  `deploy/vps/.env` — siehe `server/src/config.ts:parseSmtpRelay` und
+  `delivery.ts`. Getestete Kandidaten: Resend, SMTP2GO, Mailgun EU,
+  Cloudflare Email Sending (465 implicit, User `api_token`). Der Relay
   (`wss://nostr.imap.li`) nimmt absichtlich nur Gift Wraps an — „Refused an
   event … kind:1/30078“ ist normal, wenn ein Client ihn als normalen Relay
   nutzt.

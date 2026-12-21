@@ -49,6 +49,13 @@ services:
       RSPAMD_URL: http://rspamd:11333
       INBOUND_NOTIFICATION_URL: ${INBOUND_NOTIFICATION_URL:-}
       INBOUND_NOTIFICATION_TOKEN: ${INBOUND_NOTIFICATION_TOKEN:-}
+      # Optional submission relay for hosts that block outbound port 25 (see
+      # README). Empty sends straight to the recipient's MX hosts.
+      SMTP_RELAY_HOST: ${SMTP_RELAY_HOST:-}
+      SMTP_RELAY_PORT: ${SMTP_RELAY_PORT:-}
+      SMTP_RELAY_USER: ${SMTP_RELAY_USER:-}
+      SMTP_RELAY_PASS: ${SMTP_RELAY_PASS:-}
+      SMTP_RELAY_TLS: ${SMTP_RELAY_TLS:-}
       # Unbound on its fixed address first; Podman's own resolver listens on the
       # gateway of the resolver network (192.0.2.0/24 -> 192.0.2.1), not on
       # Docker's 127.0.0.11, as the fallback while Unbound does not answer.
