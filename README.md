@@ -20,6 +20,59 @@ SimpleLogin for Nostr: an email address for your npub. Create addresses for your
 | [`server/`](server/) | The API, SMTP and relay (TypeScript, Fastify, Postgres), [documented here](server/README.md) |
 | [`web/`](web/) | The website (Astro, React, Tailwind) |
 | [`deploy/`](deploy/) | Docker Compose and Caddy for one machine, [with the steps](deploy/README.md) |
+| [`deploy/vps/`](deploy/vps/) | Nginx and Podman deployment for a VPS that already runs Nginx (this fork), [with the steps](deploy/vps/README.md) |
+
+## This fork
+
+This repository is a fork of nogringo/nostr-mail-server for a self-hosted
+deployment on a VPS that already runs Centmin Mod Nginx and Podman. Upstream
+behaviour is unchanged unless the settings below are used.
+
+### VPS deployment (Centmin Mod Nginx + Podman)
+
+- [`deploy/vps/`](deploy/vps/) — no Docker and no Caddy container: the host's
+  Nginx serves the static site and proxies the API, relay and Blossom to the
+  server container. `deploy/vps/README.md` and `deploy/vps/RUNBOOK.md` (German)
+  describe paths, the ten-step runbook and the pitfalls found in production.
+- `deploy/vps/compose.yml` — Podman Compose file (postgres, server, rspamd,
+  redis, unbound). The API is published on `127.0.0.1:3100` only, SMTP on the
+  public IPv4 port 25, the `resolver` and `redis` networks are `internal`.
+- `deploy/vps/nginx/` — vhosts for the site and the relay/Blossom host,
+  installed by `install-nginx.sh` (with backup and rollback). TLS certificates
+  are managed by Centmin Mod's acmetool as `<domain>-acme-ecc.cer|.key`.
+- `deploy/vps/sync-tls.sh` — copies fullchain and key for STARTTLS into
+  `deploy/vps/tls/` (uid 10001, mode 600, hourly cron); `deploy/vps/csfpost.sh`
+  — CSF post hook: after `csf -r` flushes the tables, it reloads Podman's
+  netavark rules and accepts DNAT-forwarded connections in `FORWARD`;
+  `deploy/vps/deploy.sh` and `deploy/vps/backup.sh`.
+- `SPF_INCLUDE` points to a name of its own (`spf.<SITE_HOST>`), not
+  `SITE_HOST`: the site host is also a connected domain, and `include:` of
+  itself in its own SPF record would loop.
+- `AGENTS.md` — notes for AI assistants working on this repository.
+
+### Server changes
+
+- **Submission relay**: `SMTP_RELAY_HOST`, `SMTP_RELAY_PORT`,
+  `SMTP_RELAY_USER`, `SMTP_RELAY_PASS`, `SMTP_RELAY_TLS` (`starttls` for
+  587/2525/2587, `implicit` for 465/2465; inferred from the port when unset).
+  When set, every outgoing email goes to an authenticated submission relay
+  instead of the recipient's MX hosts — for a host whose network blocks
+  outbound port 25. The relay's certificate is verified. Default: off, deliver
+  straight to the MX hosts.
+- **IPv4-only MX delivery** (`server/src/delivery.ts`, `createIpv4Lookup` in
+  `server/src/dns.ts`): MX host names are resolved to their IPv4 addresses and
+  connected to by address, with the host name kept as the TLS servername. The
+  container has no IPv6, and Node otherwise picks a published AAAA record and
+  fails with `ENETUNREACH`.
+- **`MEMBERS_ONLY_ADDRESSES=true`**: on a shared domain only admins and
+  members create addresses (named or random); every other key gets
+  `403 members_only`. The implicit npub address remains on the shared domain,
+  so a key without an address can still try to send and ask the admins to
+  bring it in. Default `false` (upstream: any key creates addresses on a shared
+  domain).
+- `web/src/i18n/*.ts` carries the new error message in all eleven languages;
+  `server/test/config.test.ts`, `server/test/members-only.test.ts` and
+  `server/test/delivery.test.ts` cover the new settings.
 
 ## How mail flows
 
