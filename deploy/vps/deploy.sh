@@ -62,9 +62,20 @@ rsync -a --delete \
   "$repo/web/dist/" "$webroot/"
 chown -R nginx:nginx "$webroot"
 
-echo "==> starting the containers with Podman"
+echo "==> building the images with Podman"
 cd "$here"
-podman-compose -f compose.yml up -d --build
+podman-compose -f compose.yml build
+
+# podman-compose ignores stop_grace_period: Podman gives a container 10 seconds
+# to stop, while the server finishes the emails it is sending (30s outbox, 10s
+# SMTP). Stop and remove the old server container with -t 60 after the build,
+# so the recreate does not cut off a mail that is on its way out.
+echo "==> stopping the old server container gracefully"
+podman stop -t 60 nostrmail-server >/dev/null 2>&1 || true
+podman rm nostrmail-server >/dev/null 2>&1 || true
+
+echo "==> starting the containers with Podman"
+podman-compose -f compose.yml up -d
 
 echo
 echo "==> status"

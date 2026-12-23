@@ -449,11 +449,12 @@ auf diesem Server anlegen und dort `/.well-known/nostr.json` wie im
   only takes gift wraps` sind normal, wenn ein Nostr-Client `wss://nostr.imap.li`
   als allgemeinen Relay eingetragen hat — der Relay ist nur für Gift Wraps an
   die Domain-Keys gedacht.
-- **Graceful Shutdown / `SIGKILL`-Warnung**: Seit Upstream `182e469` beendet
-  sich der Server geordnet (Outbox bis 30 s, SMTP 10 s, WebSockets 1 s;
-  `deploy/vps/compose.yml` setzt dafür `stop_grace_period: 1m`). Prüfen:
-  `podman inspect nostrmail-server --format '{{.Config.StopTimeout}}'` → `60`.
-  Ignoriert podman-compose die Option (0), vor dem Recreate
-  `podman stop -t 60 nostrmail-server` ausführen.
+- **Graceful Shutdown**: Seit Upstream `182e469` beendet sich der Server
+  geordnet (Outbox bis 30 s, SMTP 10 s, WebSockets 1 s).
+  `deploy/vps/compose.yml` setzt `stop_grace_period: 1m`, **podman-compose 1.5
+  ignoriert das aber** (`podman inspect … {{.Config.StopTimeout}}` bleibt `10`).
+  Deshalb stoppt `deploy.sh` den alten `server`-Container nach dem Build
+  explizit mit `podman stop -t 60` (und entfernt ihn), bevor neu gestartet
+  wird. Manuell beim Stoppen/Recreate ebenso: `podman stop -t 60 nostrmail-server`.
 - **Exec-Bit**: Das Repo speichert kein `+x`; auf dem VPS
   `git config core.fileMode false` setzen und Skripte mit `bash …` aufrufen.
